@@ -130,7 +130,7 @@ openspec/
 ### Superpowers 路径
 
 ```
-C:\Users\RLOESS~1\AppData\Local\Temp\oso-ci-sim\.cache\opencode\packages\superpowers@oso-e2e\node_modules\superpowers\skills\
+C:\Users\rloessplateau\.cache\opencode\packages\superpowers@git+https_\github.com\obra\superpowers.git\node_modules\superpowers\skills\
 ```
 
 ### skill() 不可用时
@@ -144,7 +144,7 @@ C:\Users\RLOESS~1\AppData\Local\Temp\oso-ci-sim\.cache\opencode\packages\superpo
 
 | 任务类型    | 调用方式                                                                                                                                |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 实现任务    | `task(category="deep", load_skills=[], ...)` — prompt 中嵌入 TDD 指令（Read C:\Users\RLOESS~1\AppData\Local\Temp\oso-ci-sim\.cache\opencode\packages\superpowers@oso-e2e\node_modules\superpowers\skills\test-driven-development/SKILL.md） |
+| 实现任务    | `task(category="deep", load_skills=[], ...)` — prompt 中嵌入 TDD 指令（Read C:\Users\rloessplateau\.cache\opencode\packages\superpowers@git+https_\github.com\obra\superpowers.git\node_modules\superpowers\skills\test-driven-development/SKILL.md） |
 | 代码搜索    | `task(subagent_type="explore", ...)`                                                                                                    |
 | 查文档      | `task(subagent_type="librarian", ...)`                                                                                                  |
 | 架构决策    | `task(subagent_type="oracle", ...)`                                                                                                     |
