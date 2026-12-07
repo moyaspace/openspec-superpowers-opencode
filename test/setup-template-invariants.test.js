@@ -221,12 +221,12 @@ describe('opsx template commands are base-branch agnostic', () => {
         }
     });
 
-    it('template/.opencode/commands ships exactly 13 command files', () => {
+    it('template/.opencode/commands ships exactly 14 command files', () => {
         const files = fs.readdirSync(COMMANDS_DIR).filter((name) => name.endsWith('.md'));
         assert.equal(
             files.length,
-            13,
-            `expected 13 command markdown files in template/.opencode/commands, found ${files.length}: ${files.join(', ')}`,
+            14,
+            `expected 14 command markdown files in template/.opencode/commands, found ${files.length}: ${files.join(', ')}`,
         );
     });
 
