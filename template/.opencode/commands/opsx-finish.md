@@ -13,7 +13,7 @@ description: Finish an implemented change - merge worktree, cleanup, archive, PR
  3. 提交+测试 → 切换到 worktree → 提交未完成工作 → 运行测试套件（验证 worktree 自身完好）
  4. 回顾     → 产出 retrospective.md（文件操作，与代码无关）
  5. 归档     → openspec archive -y（文件操作，与代码无关）
- 6. 选项     → Read finishing-a-development-branch skill → 展示 4 个选项
+ 6. 选项     → Read finishing-a-development-branch skill → 展示 6 个选项
  7. 执行     → 按用户选择执行
 ```
 
@@ -204,7 +204,7 @@ Read：
 MUST NOT 按「通常是 `main` 或 `master`」自行假定。
 基础分支可以就是 `main`；但 MUST NOT 未经用户确认就把基础分支与 `main` 混为一谈。
 
-**Step 6b: 展示 4 个选项给用户：**
+**Step 6b: 展示 6 个选项给用户：**
 
 ```
 实现完成。接下来要做什么？
@@ -213,6 +213,8 @@ MUST NOT 按「通常是 `main` 或 `master`」自行假定。
 2. 推送并创建 Pull Request
 3. 保留分支，稍后处理
 4. 丢弃本次变更
+5. 自定义收尾流程：按任务定义
+6. 自定义收尾流程：用户指定
 
 请选择：
 ```
@@ -220,6 +222,27 @@ MUST NOT 按「通常是 `main` 或 `master`」自行假定。
 **不要添加额外解释** — 保持选项简洁。
 
 ### Step 7: 执行用户选择
+
+**清理前文件检查（开发资源清理前共用）：**
+
+在移除注册表条目、开发 worktree 或分支前，回到 `<project-root>`，先查询**开发 worktree** 的 staged / unstaged / untracked 状态（不是主工作区或临时测试台）：
+
+```bash
+git -C .worktrees/<name> status --porcelain
+```
+
+这是清理前的文件检查，**不是合并成功的证明**：
+
+- 命令失败 → **STOP** 并报告，不执行任何清理。
+- 命令成功且无输出 → 通过文件检查，继续所选流程的其余前置检查。
+- 命令成功且有输出 → 暂停所有清理，逐项列出精确路径与状态；未跟踪目录用 `git -C .worktrees/<name> status --porcelain --untracked-files=all` 展开，重命名列出源与目标路径。核对 staged / unstaged diff 和 untracked 内容后，**只提供以下两个选择**：
+
+  1. **将这些残留并入基础分支**：确认开发 worktree 仍在当前 `<feature-branch>`，仅暂存并提交用户确认的残留文件，禁止使用 `git add -A` 夹带其他文件；重跑必要验证和所选流程对应的合并 / 落地步骤，确认成功后重新执行本检查，通过后才可继续清理。
+  2. **放弃这些残留并继续清理**：选择本项即明确授权丢弃本次逐项列出并确认的残留路径及内容；仅针对这些文件处理，随后重新执行本检查，通过后才可继续其余清理前置检查。
+
+处理前及清理前必须复查路径清单和内容；清单发生变化，或同一路径出现新的并发内容 → 重新列出并确认，不得沿用旧授权。MUST NOT 自动 stash，或未经相应选择自行 commit / discard；MUST NOT 强删无关文件，或将未列出的 ignored 文件视为已获授权。
+
+此检查适用于清理注册表、开发 worktree 或分支的路径，包括 PR 合入后清理及选项 4 丢弃；不适用于测试失败时仅移除测试台及文末单独清理残留测试台，这些路径不依赖开发 worktree 存在。检查未通过时保留注册表、开发 worktree 和分支；测试失败时仅清理即弃测试台后 STOP，不允许继续落地或移除注册表 / 开发 worktree / 分支。放弃已列明残留的授权**不允许升级 worktree 移除失败的处理手段**，下方 Windows 占用失败时禁止重试 / 升级的规则仍适用。
 
 #### 选项 1: 本地合并（rebase + 临时测试台预演）
 
@@ -231,13 +254,15 @@ MUST NOT 按「通常是 `main` 或 `master`」自行假定。
 
 **执行序列**（四阶段，顺序不可调换；`<name>` 为变更名，`<base-branch>`/`<feature-branch>` 见 Step 6a）：
 
+##### 阶段一：rebase（当前在开发 worktree 内 `.worktrees/<name>`）
+
 ```bash
-# ── 阶段一：rebase（当前在开发 worktree 内 .worktrees/<name>）──
 git rebase <base-branch>              # 线性化到基础分支最新；冲突在此暴露/解决（不测试）
 ```
 
+##### 阶段二：临时测试台验证（`<base-branch>` 全程零接触）
+
 ```bash
-# ── 阶段二：临时测试台验证（<base-branch> 全程零接触）──
 # 注意：worktree add 必须带 --detach——基础分支已被主工作区检出，
 # 不加 --detach 会报 fatal: '<base-branch>' is already used by worktree。
 # 测试台为游离 HEAD（树 = 基础分支当前 commit），流程内禁止在测试台提交。
@@ -265,6 +290,8 @@ git merge --no-commit --no-ff <feature-branch>
 
 **测试失败（非 0 退出码）→ 失败路径**：
 
+仅清理以下即弃测试台，不执行本 Step 的「清理前文件检查」，也不提供残留提交 / 落地选项：
+
 ```bash
 cd <project-root>
 git worktree remove --force .worktrees/_merge-test-<name>   # 连未提交的预演一起丢弃（测试台本就即弃）
@@ -272,8 +299,9 @@ git worktree remove --force .worktrees/_merge-test-<name>   # 连未提交的预
 
 然后 STOP 报告失败详情。注册表与开发 worktree 原样保留（变更仍为活跃状态，修复后重跑 `/opsx-finish`）。
 
+##### 阶段三：落地（`<base-branch>` 接收已验证结果）
+
 ```bash
-# ── 阶段三：落地（<base-branch> 接收已验证结果）──
 cd <project-root>                      # 回项目根（测试台留到阶段四用 --force 整体丢弃）
 git rev-parse --abbrev-ref HEAD
 ```
@@ -287,14 +315,41 @@ git merge --ff-only <feature-branch>   # 树 = 刚测过的树，逐字节一致
 
 - 若 `--ff-only` 失败（基础分支在验证期间前进）→ 停止并报告，重跑 `/opsx-finish`
 
+##### 阶段四：清理（顺序不可调换）
+
+先通过本 Step 的「清理前文件检查」，再执行以下**清理前落地核验（选项 1 / 2 / 5 / 6 共用）**。所有前置条件满足后才能移除测试台、注册表、开发 worktree 或分支；否则 **STOP** 并保留这些资源。
+
+核验对象 MUST 是 Step 6a 已确认的 `<base-branch>`，不得用任意 `HEAD` 代替：
+
 ```bash
-# ── 阶段四：清理（顺序不可调换）──
+git rev-parse <feature-branch>                         # 记录本次待清理分支的当前提交
+git merge-base --is-ancestor <feature-branch> <base-branch>
+```
+
+- 祖先检查退出码为 0 → 当前 feature 提交已进入已确认的基础分支，第 5 步使用 `git branch -d <feature-branch>`。
+- 祖先检查退出码为 1 → 尚不能证明已落地。只有选项 2 在 PR 合入后用户选择清理、选项 5 按任务定义或成功默认清理、或选项 6 用户确认清理，且有本次 squash 落地记录时，才可继续下面的 squash 核验；其他情况 **STOP**，不得先拆除注册表或 worktree。
+- 命令失败或祖先检查返回其他退出码 → **STOP** 并报告，不做清理。
+
+**squash 核验**必须证明本变更的**当前 feature 工作**确已落在上述基础分支：合入记录中的 feature 提交必须等于刚读出的当前提交，覆盖包括归档和残留补充提交在内的全部工作。PR 需核对已合入状态、目标分支、合入时的 feature 提交及实际 squash 提交；本地自定义 squash 需核对落地时记录的 feature 提交和经必要验证的合并结果树。选项编号、任务段声明了 `merge --squash` 或旧的通用环境标志均不构成落地证明。
+
+取得上述实际 squash 提交 `<squash-commit>` 后，必须验证它已在**已确认的基础分支**上：
+
+```bash
+git merge-base --is-ancestor <squash-commit> <base-branch>
+```
+
+本地自定义 squash 还必须用 `git diff --exit-code <verified-merge-tree> <squash-commit>` 确认内容一致；`<verified-merge-tree>` 必须是落地前记录、基于上述当前 feature 提交并已完成必要验证的 squash 合并结果树。所需命令均成功且核验无缺项后，才允许第 5 步使用 `git branch -D <feature-branch>`；证据不足、内容不符或任一命令失败 → 在清理前 **STOP**。核验后任一分支前进或改写，必须重新核验，不得复用旧证据。
+
+前置检查全部通过后，依次执行；**第 1 步仅在测试台存在时执行**：
+
+```bash
 git worktree remove --force .worktrees/_merge-test-<name>  # 1. 测试台清理（连未提交的预演一起丢弃）
 openspec-superpowers-opencode registry remove <name>  # 2. 注册表（必须在开发 worktree 删除之前）
 openspec-superpowers-opencode registry list           # 3. 验证：输出含 <name> 则重试上一步
 git worktree remove .worktrees/<name>                 # 4. 移除开发 worktree
-git branch -d <feature-branch>                        # 5. 删分支
 ```
+
+**第 5 步删分支**：按清理前落地核验的结果，正常祖先关系使用 `git branch -d <feature-branch>`；仅已核实的 squash 落地使用 `git branch -D <feature-branch>`。删除失败则 STOP 并报告，不得仅因 `-d` 失败改用 `-D`。
 
 **若第 4 步移除开发 worktree 失败**：
 
@@ -336,10 +391,14 @@ gh pr create --base <base-branch> --head <feature-branch> --title "<title>" --bo
 PR 创建后，change 已推送但尚未合入。worktree 和注册表条目均保留。
 用户可在 PR 合入后手动清理（先清理注册表，再删 git 资源）：
 
+清理前必须先通过本 Step 的「清理前文件检查」，再通过阶段四的「清理前落地核验」，确认当前 feature 工作已落入 Step 6a 确认的基础分支；未通过则 STOP，保留注册表、worktree 和分支。测试台存在时，先按阶段四第 1 步清理。
+
 - 清理注册表：`openspec-superpowers-opencode registry remove <name>`（如失败可重试）
 - **验证**：运行 `openspec-superpowers-opencode registry list`，确认输出中不含 `<name>`，包含则重试上一步
 - 删除 worktree：`git worktree remove .worktrees/<name>`
-- 删除分支：`git branch -d <feature-branch>`
+- 删除分支：同阶段四第 5 步；正常祖先关系用 `-d`，只有通过同一套 squash 核验且已选择清理时才用 `-D`
+
+若移除开发 worktree 失败，处置同选项 1 阶段四（MUST NOT 重试 / 升级手段）。
 
 #### 选项 3: 保留分支
 
@@ -347,7 +406,7 @@ PR 创建后，change 已推送但尚未合入。worktree 和注册表条目均�
 
 #### 选项 4: 丢弃
 
-**要求用户输入 'discard' 确认**后执行：
+**要求用户输入 'discard' 确认**后，先通过本 Step 的「清理前文件检查」；`discard` 不替代对未提交 / 未跟踪残留的两个选择及逐项确认。通过后执行：
 
 ```bash
 openspec-superpowers-opencode registry remove <name>  # 1. 注册表（先于 git 操作）
@@ -358,10 +417,32 @@ git worktree remove .worktrees/<name>                 # 5. 移除开发 worktree
 git branch -D <feature-branch>                        # 6. 删分支（丢弃用 -D 强删）
 ```
 
-**若第 4 步移除开发 worktree 失败**：处置同「选项 1 → 阶段四第 4 步」的四条
+**若第 5 步移除开发 worktree 失败**：处置同「选项 1 → 阶段四第 4 步」的四条
 （MUST NOT 重试 / 先查 `git worktree list` / 报告残留 / 明写可忽略）。本选项特有：
-第 5 步用 `-D` 强删分支，只要 git 侧已干净（`git worktree list` 不列出 `<name>`）即可正常执行，
+第 6 步用 `-D` 强删分支，只要 git 侧已干净（`git worktree list` 不列出 `<name>`）即可正常执行，
 残留空目录不阻塞它。
+
+#### 选项 5: 自定义收尾流程（按任务定义）
+
+选项 5 只替换 Step 7 中适用的合并与清理动作；Step 1–5（提交、测试、retrospective、archive，含归档提交）、基础分支确认 Step 6a 和菜单 Step 6b 均保留。
+
+1. 向用户确认任务定义的位置（路径 / issue / 任务 ID）；不要猜。
+2. 读取任务定义中的“自定义收尾”段（如 `【补丁收尾】`、`【自定义收尾】`）。
+3. 按段内步骤顺序执行；每一步完成后报告结果。
+4. 段内未写明的事项，按 finish 标准流程处理：
+   - 步骤成功 → 先通过 Step 7 的「清理前文件检查」和选项 1 阶段四的「清理前落地核验」，证明本变更当前 feature 工作已落入已确认的基础分支，才按阶段四清理（测试台存在时先清理测试台，再 registry → worktree → branch）；不得仅凭任意任务步骤执行成功推断落地成功。未落地或证据不足 → STOP，保留 worktree / registry / branch；
+   - 失败 → STOP，保留 worktree / registry，报告失败详情。
+5. 若自定义收尾包含合并，合并方向仍 MUST 是 feature/<name> → <base-branch>；不得并到别的分支。
+
+#### 选项 6: 自定义收尾流程（用户指定）
+
+选项 6 只替换 Step 7 中适用的合并与清理动作；Step 1–5（提交、测试、retrospective、archive，含归档提交）、基础分支确认 Step 6a 和菜单 Step 6b 均保留。
+
+1. 要求用户给出要做的动作和顺序（命令 / 操作）；不要求用户给“成功判据”。
+2. 每执行一步，把结果报告给用户，由用户确认是否继续。
+3. 遇到失败、歧义或不可执行 → 停下问用户，不自行判断“算不算成功”。
+4. 用户给不出、或步骤不可执行 → STOP，不得自行发明流程。
+5. 收尾时若用户没提是否清理 worktree / registry / branch → 问一次；用户确认清理后，必须先通过 Step 7 的「清理前文件检查」和选项 1 阶段四的「清理前落地核验」，再按阶段四的标准顺序与分支删除规则清理。任一前置条件不满足 → STOP，保留 worktree / registry / branch；用户确认继续不能替代落地证明。
 
 ---
 
