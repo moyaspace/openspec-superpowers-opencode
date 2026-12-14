@@ -109,6 +109,10 @@ oso init                                  # 或: openspec-superpowers-opencode i
 
 如果你已经清楚全貌、不需要逐个确认，`/opsx-ff` 也更快。若想逐个确认 artifact，用 `/opsx-new` 建骨架，再用 `/opsx-continue` 一个个生成。
 
+### OSO 命令
+
+`/oso-artifact-update [变更名或更新说明]` 会把已确认的更新追加到已有变更工件，完成校验并提交，然后提醒你运行 `/opsx-apply`。参数可省略。它是独立的 OSO 命令，不会创建变更，也不会自动启动其他工作流。
+
 `oso init` 会自动检查并安装 `openspec` 垫片。装不上时 init 仍会完成，并打印可直接照抄的命令（Unix 系统 npm：`sudo oso install-shims`；nvm/用户级 prefix：无需 sudo；Windows：以管理员身份运行）。之后不需要重跑 init。
 
 ## 升级

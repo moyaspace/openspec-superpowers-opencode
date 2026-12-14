@@ -109,6 +109,10 @@ oso init                                  # or: openspec-superpowers-opencode in
 
 `/opsx-ff` is also the faster option when you already know the full scope and don't need to review each artifact. If you'd rather approve them one at a time, use `/opsx-new` to scaffold the change, then `/opsx-continue` for each artifact.
 
+### OSO command
+
+`/oso-artifact-update [change name or update description]` appends confirmed updates to existing change artifacts, validates and commits them, then reminds you to run `/opsx-apply`. The input is optional. This OSO command does not create a change or automatically start another workflow.
+
 `oso init` auto-checks and installs the `openspec` shim. If it can't, init still completes and prints the exact command to run (system npm on Unix: `sudo oso install-shims`; nvm/user-level prefix: no sudo; Windows: run as Administrator). No need to re-run init afterwards.
 
 ## Upgrading
