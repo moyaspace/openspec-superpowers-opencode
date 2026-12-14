@@ -456,10 +456,26 @@ function runCliIsolated(tmp, bin, ...args) {
 }
 
 describe('oso command guidance', () => {
+    test('top-level help includes the GitHub star invitation in English and Chinese', () => {
+        const helpOutputs = [
+            { args: ['--help'], invitation: 'If oso is useful to you' },
+            { args: ['--help', '--lang', 'zh-CN'], invitation: '如果 oso 对你有帮助' },
+        ];
+
+        for (const { args, invitation } of helpOutputs) {
+            const result = runCli(...args);
+
+            assert.equal(result.code, 0);
+            assert.ok(result.stdout.includes(invitation), `${args.join(' ')} must include a localized star invitation`);
+            assert.ok(result.stdout.includes('https://github.com/moyaspace/openspec-superpowers-opencode'));
+        }
+    });
+
     test('help has zero exact openspec-superpowers-opencode mentions (en/zh)', () => {
         for (const cliArgs of [['--help'], ['--help', '--lang', 'zh-CN']]) {
             const out = runCli(...cliArgs).stdout;
-            const matches = out.match(/(?<!create-)openspec-superpowers-opencode/g) ?? [];
+            const helpTextWithoutRepoUrl = out.replace('https://github.com/moyaspace/openspec-superpowers-opencode', '');
+            const matches = helpTextWithoutRepoUrl.match(/(?<!create-)openspec-superpowers-opencode/g) ?? [];
             assert.equal(matches.length, 0, `${cliArgs.join(' ')} still mentions long name`);
         }
     });

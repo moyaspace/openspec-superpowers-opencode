@@ -90,9 +90,14 @@ function initOptions(t, extra = {}) {
 
 test('部署后验证：正常情况下 init 通过，且模板命令全部落盘', async (t) => {
     const options = initOptions(t);
-    const result = await initProject(options);
+    const events = [];
+    const result = await initProject({ ...options, progress: event => events.push(event) });
 
     assert.equal(result.success, true, '命令齐全且入口可加载时 init 必须成功');
+    assert.ok(
+        events.some(event => event.type === 'info' && event.text?.includes('https://github.com/moyaspace/openspec-superpowers-opencode')),
+        '成功初始化时必须输出 GitHub 仓库邀请',
+    );
     const templateCommands = fs.readdirSync(path.join(templateDir, '.opencode', 'commands'))
         .filter(name => name.endsWith('.md'));
     assert.ok(templateCommands.length > 0, '模板必须有命令文件');
@@ -121,6 +126,11 @@ test('部署后验证：删除 dist/cli/index.js 后 init 必须失败并指名�
     assert.ok(
         events.some(event => event.type === 'fail' && (event.item || '').includes('dist/cli/index.js')),
         '失败时必须以 fail 事件指名 dist/cli/index.js',
+    );
+    assert.equal(
+        events.some(event => event.type === 'info' && event.text?.includes('https://github.com/moyaspace/openspec-superpowers-opencode')),
+        false,
+        '初始化失败时不得输出 GitHub 仓库邀请',
     );
 });
 

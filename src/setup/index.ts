@@ -943,6 +943,8 @@ async function initProject(options: SetupOptions = {}): Promise<ProjectResult> {
     p({ type: 'info', text: t('  1. /opsx-ff <功能名>, /opsx-new, /opsx-propose 创建第一个变更', '  1. /opsx-ff <feature-name>, /opsx-new, /opsx-propose to create your first change') });
     p({ type: 'info', text: t('  2. /opsx-onboard 进行引导式入门', '  2. /opsx-onboard for guided onboarding') });
     p({ type: 'blank' });
+    p({ type: 'info', text: t('如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！', 'If oso is useful to you, consider giving it a star on GitHub!') });
+    p({ type: 'info', text: '  https://github.com/moyaspace/openspec-superpowers-opencode' });
 
     return { success: true, plan, manifest, verification, lockVerification };
 }

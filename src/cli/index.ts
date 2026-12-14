@@ -99,6 +99,9 @@ const helpText = lang === 'zh-CN' || lang === 'zh-TW' ? `
     /opsx-verify         验证实现 vs 规格
     /opsx-finish         完成变更（合并/清理）
     /opsx-archive        归档变更
+
+  如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！
+  https://github.com/moyaspace/openspec-superpowers-opencode
 ` : `
  Usage:
     oso init [dir] [--lang zh-CN|zh-TW|en]  Init project
@@ -136,6 +139,9 @@ const helpText = lang === 'zh-CN' || lang === 'zh-TW' ? `
     /opsx-verify        Verify implementation vs specs
     /opsx-finish        Complete change (merge/cleanup)
     /opsx-archive       Archive change
+
+  If oso is useful to you, consider giving it a star on GitHub!
+  https://github.com/moyaspace/openspec-superpowers-opencode
 `;
 
 const KNOWN_SUBCOMMANDS = ['init', 'reset', 'dry-run', 'ensure-worktree', 'registry', 'verify', 'install-shims', 'uninstall-shims', 'remove-worktree'];
