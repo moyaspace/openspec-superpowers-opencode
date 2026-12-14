@@ -40,6 +40,22 @@
 npm version <ver> --no-git-tag-version
 ```
 
+### 1.1. 如何决定 `<ver>`
+
+`npm version` **不会检查改动并替你决定升哪一段**。发布者先按本次变更选择 `patch`、`minor` 或 `major`；npm 只根据选择和 `package.json` 当前版本计算新版本号，并同步 `package.json`、`package-lock.json`。本仓库保留显式提交和打 tag 的发布流程，因此命令必须带 `--no-git-tag-version`。
+
+从当前 `1.1.2` 出发：
+
+| 本次变更 | 选择 | 运行 | 结果 |
+|---|---|---|---|
+| 修复问题，用户原有用法不变 | `patch` | `npm version patch --no-git-tag-version` | `1.1.3` |
+| 增加功能，旧用法仍可继续 | `minor` | `npm version minor --no-git-tag-version` | `1.2.0` |
+| 改动会让旧用法失效或要求用户迁移 | `major` | `npm version major --no-git-tag-version` | `2.0.0` |
+
+判断时先问：**用户升级后，原有命令、配置和受支持的运行环境能否继续照常工作？**能且只是修复问题，选 `patch`；能且增加了新能力，选 `minor`；不能，选 `major`。提高最低 Node.js 版本、删除已有命令、改变重要默认行为，都要按可能破坏兼容性处理。内部重构、测试或文档整理若不改变用户可见行为，不单独决定升版。
+
+每一段都是整数，位数不固定；例如修复版可以从 `1.1.9` 增加到 `1.1.10`。发布号不要求连续，也不为填补历史空号而补发版本。
+
 **为什么不用手改 `package.json`**：
 
 | 能力 | `npm version` | 手改 |
@@ -53,7 +69,9 @@ npm version <ver> --no-git-tag-version
 
 **为什么必须带 `--no-git-tag-version`**：
 
-裸 `npm version <ver>` 会自己 `git commit -m "<ver>"` 并打 tag。而本项目的 **bump 提交**要与 `CHANGELOG.md` 同一个提交、且用约定式 message（`chore(release): ...`）。用 `--no-git-tag-version` 拿到「只改文件、不提交不打 tag」，提交与 tag 由 §2 与 §5 显式控制。`CHANGELOG.md` 后续若还需补充，用独立提交追加，不改写 bump 提交。
+通常执行 `npm version <ver>` 时，npm 会更新版本文件，然后在**本地 Git**中自动创建一次提交和一个 tag。这只发生在本地：它不会自动把提交或 tag 推送到 GitHub，也不会自动发布到 npm。
+
+`--no-git-tag-version` 会关闭这两个自动操作，只留下文件修改。这样本项目就能把 `package.json`、`package-lock.json` 和 `CHANGELOG.md` 一起检查并提交为一条约定式发布提交，例如 `chore(release): ...`；全部验证通过后，再创建 release tag。之后如果还要更正 `CHANGELOG.md`，应追加独立提交，不要 amend 或改写 bump 提交。
 
 **实例命令**：
 
