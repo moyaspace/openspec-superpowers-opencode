@@ -59,6 +59,8 @@ description: Implement tasks from an OpenSpec change in existing worktree (Exper
 
 ### Step 2: 确保 worktree 存在并进入
 
+从 `<project-root>` 执行初始发现：
+
 ```bash
 git worktree list
 ```
@@ -68,25 +70,45 @@ git worktree list
 
 **MUST NOT** 在 `git worktree list` 已列出目标时再调用 `ensure-worktree`。
 
-进入 worktree：
+确认目标 worktree 属于当前项目，且分支为 `feature/<name>`。AI Agent 的工作目录始终是 `<project-root>`，不会因进入 worktree 而改变；`cd` 仅用于让执行它的 shell 在该 worktree 中运行后续命令：
 
 ```bash
 cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }
+git rev-parse --show-toplevel
+git branch --show-current
 ```
+
+该 `cd` 只改变执行它的 shell 的工作目录；AI Agent 的工作目录仍固定为 `<project-root>`，且该 `cd` 不会跨独立 shell 调用保留。给文件工具及子 Agent 的仓库文件路径 MUST 相对于 `<project-root>`，并带 `.worktrees/<name>/`，例如 `.worktrees/<name>/src/...`；不得写成 `src/...`。当前这个 shell 中的后续命令可以使用 worktree 相对路径，例如 `openspec/changes/<name>/tasks.md`；这些 shell-local 路径 MUST NOT 复制到子 Agent prompt。不得要求或传递绝对 worktree 路径。
+
+### Worktree 路径通用规则（MUST，控制方、实现者、审查者及 v5 / v6+ 均适用）
+
+- AI Agent 的工作目录固定为 `<project-root>`。给文件工具及子 Agent 的仓库文件路径——包括源码、测试、项目配置、change artifacts、brief、report、review package、`.gitignore` 与 Schema——MUST 相对于 `<project-root>` 并带 `.worktrees/<name>/`。plan 明确为 `.worktrees/<name>/openspec/changes/<name>/plan.md`，Schema 明确为 `.worktrees/<name>/openspec/schemas/superpowers-bridge-opencode/schema.yaml`；项目根 `.gitignore` 为 `.worktrees/<name>/.gitignore`，plan 若指向子目录 `.gitignore`，也必须在原 worktree 相对路径前加 `.worktrees/<name>/`。不得写成 `src/...` 或 `openspec/...` 等 worktree 内部相对路径，也不得使用绝对 worktree 路径。Superpowers 安装资源仍使用 `{{SUPERPOWERS_BASE_PATH}}...` 的真实安装路径。
+- 所有创建、编辑、删除、移动都 MUST 遵守已授权范围；涉及多个文件时逐一核对目标路径，移动操作同时核对源路径与目标路径。
+- `cd .worktrees/<name>` 只改变执行它的 shell 的目录，不改变 AI Agent 的 `<project-root>` 工作目录，而且只在该次 shell invocation 内有效。每个后续独立 shell invocation 如需 worktree context，MUST 在同一次 invocation 中先执行 `cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }` 再执行命令；Git 调用也可从 `<project-root>` 使用 `git -C .worktrees/<name> ...`。此要求适用于 `openspec instructions apply`、`openspec status`、每一次 `git status` / `git diff` / `git add` / `git commit`、plan 中的测试命令、SDD 脚本，以及任何 shell 读取仓库文件的命令。不得假设前一次 shell 的 `cd` 会延续到下一次调用。shell-local 路径可写 `openspec/...`，但 MUST NOT 复制到子 Agent prompt。OpenCode permission policy 决定允许访问的路径；不得因此再次询问用户权限。
+- 外部 Superpowers skills 与 SDD scripts 位于项目根目录之外，保留 `{{SUPERPOWERS_BASE_PATH}}...` 等现有安装路径；调用脚本时按现有要求用双引号包住安装路径。它们不是仓库文件路径，不得改写为 `.worktrees/<name>/...`。
+- SDD 调用必须以运行时实际安装内容为准：先 Read `{{SUPERPOWERS_BASE_PATH}}../package.json` 的实际版本，再 Read 对应安装版本的 `subagent-driven-development/SKILL.md`、该 Skill 引用的脚本及每个脚本自己的 `Usage:`。临时缓存副本只能用于版本对照，MUST NOT 当作运行时安装。只调用已安装 Skill 实际引用且存在的脚本，只使用该脚本 Usage 实际支持的参数；不得调用不存在的脚本或 flag。
+
+  每一次 SDD script invocation 都必须独立选中目标 worktree。若该已安装脚本的 Usage 支持 `-C DIR`，从 `<project-root>` 启动时可传 `-C .worktrees/<name>`，其中 DIR 相对于该 invocation 的 shell cwd；只有 Usage 明确支持的脚本才可传 `-C`。若该脚本不支持 `-C`，则必须在同一次 invocation 中先 `cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }`，再调用安装路径中的脚本。传给脚本的 plan 参数必须是目标 cwd 下的 `openspec/changes/<name>/plan.md`。v6.0.0 等没有 `sdd-workspace` 的版本按实际 Skill 流程执行，不得调用不存在的脚本。
+
+  SDD 输出交接必须基于脚本的实际输出路径，MUST NOT 假设所有输出都在 `.superpowers/sdd`。若实际输出物理上位于目标 worktree，传给子 Agent 时写成 `.worktrees/<name>/` 加该输出相对于目标 worktree 的实际后缀。若 v6.0.0 等版本实际输出位于 Git dir，则从脚本返回的真实路径计算出相对于 `<project-root>` 的 Git-dir 路径，例如 `.git/worktrees/<actual-id>/sdd/...`；必须使用真实 worktree id，MUST NOT 猜测 id，也不得伪装成 `.worktrees/<name>/...`。OpenCode 对该 Git-dir 路径的读写权限是实施计划 Task 4 的独立运行时验证项。若实际输出位于 `<project-root>` 之外，保留其已授权的真实路径，不得发明 worktree-relative 假路径。不得移动或重建 SDD 输出，不得额外创建仅用于路径传递的文件，并保留已安装 Skill 要求的 report / brief / review package 流程。
+- Skill 与外部输入保留各自真实路径。内联 prompt 与返回结果沿用现有 SDD / OmO 输入输出流程。上述规则不依赖具体工具；不得假设一次调用的路径或工作目录会自动应用于其他工具。
+
+本命令后文的 `plan.md`、`tasks.md`、`design.md`、`specs/**` 都指当前 change：文件工具必须读取 `.worktrees/<name>/openspec/changes/<name>/` 下的对应文件；主规格读取 `.worktrees/<name>/openspec/specs/...`。后文省略 cwd 的 Git / shell 语法片段同样受逐 invocation 规则约束。脚本 Usage 支持 `-C` 且该次 shell 已进入目标 worktree 时，DIR 使用 `.`，不得再次传 `.worktrees/<name>`；不传 `-C` 时也必须在同次调用先进入 worktree。脚本内部需要的绝对 workspace 路径保持原值，只有交给文件工具或 child 的路径才按实际输出位置换算。
 
 ### Step 3: 读取 schema apply 指令
 
 ```bash
+cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }
 openspec instructions apply --change "<name>" --json
 ```
 
-同时读取 schema.yaml 中的 `apply:` 阶段指令了解完整流程。
+同时用文件工具读取 `.worktrees/<name>/openspec/schemas/superpowers-bridge-opencode/schema.yaml` 中的 `apply:` 阶段指令了解完整流程。
 
 ### Step 4: Pre-flight
 
 **4a. 检测 Superpowers 版本，确认对应 skill 能力可 Read / 可访问：**
 
-先读取 `{{SUPERPOWERS_BASE_PATH}}../package.json` 的 `version` 字段，
+先读取运行时实际安装位置 `{{SUPERPOWERS_BASE_PATH}}../package.json` 的 `version` 字段，
 取主版本号（如 `5`、`6`、`7`）：`5` 走 v5 分支，`6` 及以上（v6+，含 v7）走 v6+ 分支，
 然后按版本检查对应文件。
 
@@ -101,19 +123,21 @@ Read：
 Read：
   {{SUPERPOWERS_BASE_PATH}}subagent-driven-development/SKILL.md
 
-并确认 SKILL.md 引用的脚本都存在（此处只确认可访问，不运行）。MUST NOT 写死脚本名单——不同版本的脚本集合不同（6.0.x 无 `sdd-workspace`），一律以 SKILL.md 实际引用为准。
+并 Read SKILL.md 引用的实际安装脚本，读取其 `Usage:` 并确认可访问（此处不运行）。MUST NOT 写死脚本名单——不同版本的脚本集合不同（6.0.x 无 `sdd-workspace`），一律以 SKILL.md 实际引用为准。
 
 SKILL.md 只列**对外入口**；入口脚本可能调用同目录下的内部脚本，后者不会出现在 SKILL.md 里（例：7.0.2 的 `sdd-workspace` 依赖同目录的 `sdd-repo`，而 SKILL.md 中 `sdd-repo` 零引用）。因此检查范围取「SKILL.md 引用的入口脚本 + 这些脚本内 `$here/` 形式的同目录引用」：MUST NOT 因某个脚本未被 SKILL.md 提到就认定它不该存在，也 MUST NOT 因 SKILL.md 没提它就跳过存在性检查。
 
 如果有任一 Read 失败、或有脚本缺失，STOP 并明确输出：缺哪个脚本、当前 Superpowers 主版本号、
 以及「请升级 Superpowers 或改用 v5 分支」；不要静默降级。
 
-**4b. 确认 plan.md 中提到的工具链（mvn、docker、node 等）可用。**
+**4b. 用文件工具读取 `.worktrees/<name>/openspec/changes/<name>/plan.md`，确认其中提到的工具链（mvn、docker、node 等）可用。**
 
 **4c. 确认 .gitignore 已就绪：**
 
-读取 plan.md，如果计划中包含 `npm install` / `cargo build` / `pip install` 等
+读取 `.worktrees/<name>/openspec/changes/<name>/plan.md`，如果计划中包含 `npm install` / `cargo build` / `pip install` 等
 会产生构建产物的命令，则在执行前确认对应子目录已有 .gitignore 排除产物：
+
+文件工具目标按 plan 指定的位置解析为 `.worktrees/<name>/.gitignore` 或 `.worktrees/<name>/<plan 指定的子目录>/.gitignore`；不得读取 `<project-root>` 基础工作区的同名文件。
 
 | 项目类型 | 需排除的产物 |
 |---------|-------------|
@@ -130,25 +154,24 @@ SKILL.md 只列**对外入口**；入口脚本可能调用同目录下的内部�
 
 **① bash 调用写法（MUST）**
 
-SDD 的 `scripts/` 下三个脚本虽然有 `#!/usr/bin/env bash`，但安装到本机后不保证有可执行位（Windows 侧尤其没有），且 Windows 上直接执行脚本会失败（会话 shell 未必是 bash）；加上占位符替换后的绝对路径可能含空格，因此：
+SDD 的 `scripts/` 下脚本虽然有 `#!/usr/bin/env bash`，但安装到本机后不保证有可执行位（Windows 侧尤其没有），且 Windows 上直接执行脚本会失败（会话 shell 未必是 bash）；加上占位符替换后的绝对路径可能含空格，因此：
 
 - MUST 一律写成 `bash <脚本路径> [参数...]`，不得直接执行脚本路径。
 - 脚本路径 MUST 用双引号包裹。
 - Windows（Git Bash / MSYS）同样 MUST 带 `bash ` 前缀；MUST NOT 省略前缀，MUST NOT 用 `sh` 或 `./` 替代。
 - `scripts/...` 是相对 SDD 技能目录的路径，MUST NOT 当作仓库相对路径。
 
-SKILL.md 中的写法 → 本命令 MUST 使用的写法：
+下表仅为已安装 Skill 实际引用相应脚本时的调用语法示例，不要求调用当前版本不存在或未被其 Skill 引用的脚本：
 
-参数个数与顺序 MUST 以脚本自身的 usage 为准，不由本命令规定——不同 Superpowers 版本不同
+参数个数与顺序 MUST 以运行时实际安装脚本自身的 Usage 为准，不由本命令规定——不同 Superpowers 版本不同
 （6.1.x 的 `sdd-workspace` 无参数，6.2.0 起必须 1 个 `PLAN_FILE`）。
-不确定时先执行 `bash "<脚本绝对路径>"`（不传参数），脚本会打印 usage 并以非零码退出，
-按提示补齐后重试。MUST NOT 凭记忆猜测参数。
+必须先 Read 实际安装的脚本 Usage；MUST NOT 凭记忆猜测参数，也不得为了探测 Usage 而从错误 cwd 运行脚本。脚本实际执行时，每个 invocation 都按「Worktree 路径通用规则」在同一次 shell 中选中目标 worktree。
 
-| 脚本 | 本命令 MUST 使用的写法 |
+| 脚本 | 已安装 Skill 实际引用该脚本时的调用写法 |
 |---|---|
-| `sdd-workspace` | `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/sdd-workspace" <参数按 usage>` |
-| `task-brief` | `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/task-brief" <参数按 usage>` |
-| `review-package` | `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/review-package" <参数按 usage>` |
+| `sdd-workspace` | `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/sdd-workspace"`；仅当实际 Skill 引用且脚本存在时调用；按实际 Usage 传参。Usage 支持 `-C` 时可从 `<project-root>` 传 `-C .worktrees/<name>`；否则同次 shell 先进入目标 worktree |
+| `task-brief` | `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/task-brief"`；仅当实际 Skill 引用且脚本存在时调用；按实际 Usage 传参；plan 参数传目标 cwd 下的 `openspec/changes/<name>/plan.md`。Usage 支持 `-C` 时可从 `<project-root>` 传 `-C .worktrees/<name>`；否则同次 shell 先进入目标 worktree |
+| `review-package` | `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/review-package"`；仅当实际 Skill 引用且脚本存在时调用；按实际 Usage 传参；plan 参数如 Usage 要求，使用目标 cwd 下的 `openspec/changes/<name>/plan.md`。Usage 支持 `-C` 时可从 `<project-root>` 传 `-C .worktrees/<name>`；否则同次 shell 先进入目标 worktree |
 
 `bash --version` 失败 → STOP 并告知用户安装 Git for Windows（或等价 bash）后重试；MUST NOT 静默降级成手工拼 prompt。
 
@@ -199,7 +222,7 @@ Superpowers skill 的唯一正确传递方式：`Read` 该 `.md` 文件，把内
 
 **勾选依据是实际执行证据，不是 plan 的声明。**
 
-- 实现者 report 中 `status = DONE` 的任务，控制方 MUST 在 `openspec/changes/<name>/tasks.md` 勾选对应 checkbox（`- [ ]` → `- [x]`）。SDD 只维护自己的 ledger 与 todo，不会写 OpenSpec 的 tasks.md，这一条只能由本命令补上。
+- 实现者 report 中 `status = DONE` 的任务，控制方 MUST 用文件工具在 `.worktrees/<name>/openspec/changes/<name>/tasks.md` 勾选对应 checkbox（`- [ ]` → `- [x]`）。SDD 只维护自己的 ledger 与 todo，不会写 OpenSpec 的 tasks.md，这一条只能由本命令补上。
 - plan task 与 checkbox **不是 1:1**：task 是派发与审查单位，checkbox 是验收点，数量与顺序都不保证对应。用 task 的 `**Covers:**` 声明快速定位；声明与实际不符时 MUST 以实际执行证据为准，并如实记录偏离，不得因声明对不上而中断流程。
 - **纯验证项**（`openspec validate`、工作区干净、全量测试）不由任何 plan task 代勾；由本命令在实际执行到该验证时勾选（如 Step 7 / Step 8）。未执行不得勾选。
 - 无法确定某 checkbox 是否已完成时 MUST NOT 勾选，并在本文件末尾写明原因 —— 宁可少勾（可见），不可错勾（不可见）；MUST NOT 留无声的空框（归档后无人能分辨那是「没做」还是「做了但按规则不勾」）。
@@ -211,9 +234,11 @@ Superpowers skill 的唯一正确传递方式：`Read` 该 `.md` 文件，把内
 - MUST 逐条勾选，不得批量把所有 checkbox 一次勾完；审查回退的任务 MUST 改回未勾选。
 - **勾选后 MUST 立即提交（MUST）**：勾完该 task 的 checkbox 后立刻提交，MUST NOT 攒到 Step 8：
 
+  从 `<project-root>` 执行，每条 Git 命令均自行指定目标 worktree：
+
   ```bash
-  git add openspec/changes/<name>/tasks.md
-  git commit -m "tasks: mark <name> <ids> complete"
+  git -C .worktrees/<name> add openspec/changes/<name>/tasks.md
+  git -C .worktrees/<name> commit -m "tasks: mark <name> <ids> complete"
   ```
 
   MUST 用**路径式** `git add`，MUST NOT 用 `git add -A` —— 后者会把实现者未提交的残留一起卷进来，等于替它提交、跳过该 task 的审查。
@@ -236,10 +261,14 @@ pre-flight 扫描发现的冲突或缺口，若某条 MUST 可测、且补测试
 
 先检测 Superpowers 版本，然后按对应版本流程执行。
 
-**派发门禁（MUST）**：每次 `task()` 派发（实现者与审查者都算）之前，`git status --porcelain` MUST 为空。
+**派发路径要求（MUST）**：初次派发、同一会话的修复续跑和中断后恢复，都 MUST 明确 AI Agent 工作目录固定为 `<project-root>`。给文件工具及子 Agent 的仓库目标、输入和输出路径（如适用）均使用相对于 `<project-root>` 的 `.worktrees/<name>/...`；实际位于目标 worktree 内的 SDD workspace、brief、report 和 review package 文件交接时，使用 `.worktrees/<name>/` 加上其原本相对于目标 worktree 的后缀，不得强制 `.superpowers/sdd/` 或其他目录布局。不得使用 `src/...`、`openspec/...` 等 worktree 内部相对路径或绝对 worktree 路径。每个实现者、审查者及 fix/resume prompt 都 MUST 明确相关目标、输入、输出和路径基准。Shell 在 `cd` 进入 worktree 后可使用 `openspec/...` 等相对路径，但 MUST NOT 把这些 shell-local 路径复制到子 Agent prompt。SDD-required brief、report、review package 按已安装版本实际创建/返回流程处理；版本没有相应 workspace、ledger 脚本或文件交接机制时，遵循其实际 Skill 流程，不调用不存在的脚本、不假定不存在的文件或目录，也不得移动或重建输出。读取、搜索、写入范围遵守 OpenCode permission policy，不得因此再次询问用户权限。
+
+上述 `.worktrees/<name>/` 前缀只适用于物理上位于目标 worktree 的文件。所有派发、fix、resume 与审查的 SDD 输出路径均须采用 Step 2 的实际位置规则：Git-dir 输出使用从真实返回路径推导的 `<project-root>` 相对路径，项目根外输出保留授权实际路径；这些输出不得硬加 worktree 前缀。每个 child prompt 同时传入逐 invocation 定位 worktree 的 shell 规则。
+
+**派发门禁（MUST）**：每次 `task()` 派发（实现者与审查者都算）之前，从 `<project-root>` 执行 `git -C .worktrees/<name> status --porcelain`，输出 MUST 为空；后续每个独立 Git invocation 同样使用 `git -C .worktrees/<name>` 或在同次 shell 中先进入目标 worktree。
 
 - **空** → 派发。
-- **非空** → 先 `git diff --stat` 判断归属，再处置：
+- **非空** → 先从 `<project-root>` 执行 `git -C .worktrees/<name> diff --stat` 判断归属，再处置：
   - 控制方 artifact（`tasks.md` 的勾选与四节、`plan.md` / `specs/**` / `design.md` 的事实修正）→ 提交后再派；
   - 实现者残留（它漏提交的代码）→ MUST NOT 替它提交，用同一 `task_id` 续跑让它补提交（替它提交等于跳过该 task 的审查）。
 - 处置完再核一次，空才派。
@@ -267,14 +296,14 @@ Read：
 > 更早版本按同一原则处理）。只有需要独立判断、独立测试或独立评审面的工作，才单独派发。
 1. 使用 implementer-prompt.md 模板构造基础 prompt
 2. 从 TDD SKILL.md 中提取 RED-GREEN-REFACTOR 流程、铁律作为 prompt 的前置指令
-3. 通过 `task()` 派 Agent 实现（load_skills=[]，TDD 通过 prompt 嵌入传递）：
+3. 通过 `task()` 派 Agent 实现（load_skills=[]，TDD 通过 prompt 嵌入传递）；prompt MUST 按「派发路径要求」明确 `<project-root>` 工作目录、`.worktrees/<name>/...` 任务目标与输入、report 输出位置（如适用）及适用路径规则。模板与 skill 文件仍使用各自实际路径：
 
 ```typescript
 task(
   category="<按 Step 4.5 ② 的档位表选>",
   load_skills=[],
   description="实现 <任务名>",
-  prompt="<TDD 前置指令 + 模板填充后的内容>",
+  prompt="<TDD 前置指令 + 模板填充后的内容 + AI Agent 工作目录 <project-root>；.worktrees/<name>/... 任务目标、实际输入与路径、report 输出位置（如适用）及适用路径规则>",
   run_in_background=true
 )
 ```
@@ -285,7 +314,7 @@ task(
 
 下列章节名自 Superpowers 6.2.0 起存在；6.0–6.1 无同名章节，按你实际读到的 SKILL.md 中对应职责的章节执行。
 
-- **Setup**：SKILL.md 的 Setup 段（workspace 用 `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/sdd-workspace" <参数按 usage>` 取得；ledger 是 workspace 下的 `progress.md`，已存在则先读它续跑）。
+- **Setup**：按实际读到版本的 SKILL.md 的 Setup 段执行。仅当该版本的 SKILL.md 实际提供并引用 `sdd-workspace` 时，才在同一次 shell 调用先进入目标 worktree，再用 `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/sdd-workspace" <参数按实际 Usage>` 取得 workspace（Usage 支持时也可从项目根传 `-C .worktrees/<name>`）；仅当该版本实际定义 workspace ledger 时，才按其实际 ledger 位置读取并续跑，文件工具路径按实际输出位置转换。版本没有这些机制时，使用其自身的 Setup、ledger 或状态交接流程，不调用不存在的脚本、不假定不存在的文件或目录。
 - **Pre-flight**：SKILL.md 中负责 pre-flight 的章节（6.2+ 在 `Setup` 前后；6.0–6.1 为 `Pre-Flight Plan Review`），含其中的冲突扫描。
 - **逐任务**：SKILL.md 的 The Task Loop（6.0–6.1 为 `The Process` + `Handling Implementer Status` + `Handling Reviewer ⚠️ Items`）。
 - **收尾**：SKILL.md 的 Final Review（6.0–6.1 无该章节，收尾按 `The Process` 末段 + `../requesting-code-review/code-reviewer.md`）。
@@ -295,29 +324,31 @@ MUST 读完 SKILL.md 指引的每一个文件：
 - 若无 `references/` 目录（6.x），读 SKILL.md 全篇 + 它点名的 prompt 模板文件。
 MUST NOT 因目录不存在而跳过，也 MUST NOT 凭记忆替代实读。
 
-MUST NOT 用旧的自编排流程替代 SKILL.md。细节一律以 SKILL.md / `implementer-prompt.md` / `task-reviewer-prompt.md` / `references/` 为准；本节只补三处 SKILL.md 没写明的 OmO 落地口径 —— 脚本的 bash 调用形态（Step 4.5 ①）、`TASK_BASE_COMMIT` 的记录口径（Step 6）与 brief 的生成时机（本步）。以下内容不在本节重述：
+MUST NOT 用旧的自编排流程替代 SKILL.md。细节一律以 SKILL.md / `implementer-prompt.md` / `task-reviewer-prompt.md` / `references/` 为准；本节只补四处 SKILL.md 没写明的 OmO 落地口径 —— 脚本的 bash 调用形态（Step 4.5 ①）、`TASK_BASE_COMMIT` 的记录口径（Step 6）、brief 的生成时机（本步）与 worktree 路径通用规则（Step 2）。以下内容不在本节重述：
 
 - implementer / task reviewer 的 prompt 怎么填（含 TDD 指令怎么进入 prompt —— 不再手工从 `test-driven-development/SKILL.md` 摘录 RED-GREEN-REFACTOR 前置指令）；
 - fix loop 的轮次上限、BLOCKED / NEEDS_CONTEXT / DONE_WITH_CONCERNS 的处置、断点续跑规则。
 
-**brief MUST 在派发前即时生成（MUST）**
+**如已安装 Skill 提供文件 brief，brief MUST 在派发前即时生成（MUST）**
 
-`task-brief` 从 `plan.md` 抽出的 brief 是实现者唯一的需求来源。因此**每个 task 派发前** MUST 用当前 `plan.md` 重新跑一次 `task-brief`，MUST NOT 复用 workspace 里上一次留下的 `task-N-brief.md`（fix loop 重派、中断续跑同样要重跑）；路径与参数以脚本打印的 usage 为准，各版本目录不同，MUST NOT 写死路径。
+仅当已安装版本的 SKILL.md 实际提供并引用 `task-brief`，且使用文件 brief 交接时，该脚本从 `plan.md` 抽出的 brief 才是实现者的需求来源：每个 task 派发前 MUST 用当前 `plan.md` 重新运行该脚本，MUST NOT 复用 workspace 中的旧 brief（fix loop 重派、中断续跑同样要重跑）；路径与参数以脚本打印的 usage 为准，不写死目录。版本没有该脚本或文件 brief 机制时，按其 Skill 的实际输入与交接流程执行，不调用不存在的脚本、不假定不存在的文件或目录。
 
-- MUST NOT 在 pre-flight 之后一次性批量生成多个 task 的 brief：brief 的年龄会从批量生成时刻起算，而 `plan.md` 在 pre-flight、fix loop、收尾的事实错误修正、中断续跑中都会被改。
-- 已派发且尚未返回时 `plan.md` 被改：MUST 等该 task 返回（MUST NOT 并行派发实现者），返回后重跑一次 `task-brief`，并用 git 判断期间是否真的变过 —— `git status --porcelain` + `git log <TASK_BASE_COMMIT>..HEAD -- openspec/changes/<name>/plan.md`；变了则按新 brief 复核一次，差异按 fix loop 处理。MUST NOT 假设可以向**运行中的**子 Agent 注入消息 —— `task(task_id=...)` 只能续跑已结束的会话。
+- 若已安装 Skill 提供文件 brief，MUST NOT 在 pre-flight 之后一次性批量生成多个 task 的 brief：brief 的年龄会从批量生成时刻起算，而 `plan.md` 在 pre-flight、fix loop、收尾的事实错误修正、中断续跑中都会被改。
+- 已派发且尚未返回时 `plan.md` 被改：MUST 等该 task 返回（MUST NOT 并行派发实现者）；若已安装 Skill 使用 `task-brief` 文件交接，则返回后重跑该脚本，并从 `<project-root>` 用 `git -C .worktrees/<name> status --porcelain` + `git -C .worktrees/<name> log <TASK_BASE_COMMIT>..HEAD -- openspec/changes/<name>/plan.md` 判断期间是否真的变过；变了则按新 brief 复核一次，差异按 fix loop 处理。MUST NOT 假设可以向**运行中的**子 Agent 注入消息 —— `task(task_id=...)` 只能续跑已结束的会话。
 
 派发语法 MUST 按 Step 4.5 的「② SDD → OmO 语法映射」改写：`task(category=<按档位表选>, load_skills=[])`，不写 `model` 参数，一律异步派发加 `run_in_background=true`，续跑带 `task_id="ses_..."`。
 
 **派发 prompt MUST 声明 artifact 归属（MUST）**：每次派发实现者，prompt 里 MUST 含一句等价的声明 ——
 
-> `openspec/changes/<name>/` 下的 `tasks.md`、`plan.md`、`specs/**`、`design.md` 由 apply 控制方维护，**不在你的写入范围**。你需要留证据时，把命令原文、汇总行与数值退出码写进**你的 report**，由控制方转抄。
+> `<project-root>` 下 `.worktrees/<name>/openspec/changes/<name>/` 中的 `tasks.md`、`plan.md`、`specs/**`、`design.md` 由 apply 控制方维护，**不在你的写入范围**。你需要留证据时，按 SDD 已安装版本的 report 创建/返回流程提供报告；report 按实际位置交接：worktree 内用 `.worktrees/<name>/...`，Git dir 内用从真实路径推导的项目根相对路径，项目根外保留授权真实路径，由控制方转抄。
 
 这条对 v5 与 v6+ 两条路径都适用。即使 plan 的某个 step 写了「写入 tasks.md」，也按本声明覆盖，并在 `## Decisions` 记一条（plan 写的，但 artifact 归控制方）。
 
 ### Step 6: 审查每个任务的产出
 
 根据 Superpowers 版本执行对应审查流程。
+
+单任务审查、最终审查与修复均遵守 Step 5 的「派发路径要求」，适用于 v5 与 v6+，包括同一会话续跑；每个审查、fix 和 resume prompt 都 MUST 明确写出相对于固定 `<project-root>` 的 `.worktrees/<name>/...` 目标及输入、输出路径（如适用）。SDD 脚本内部 workspace 路径保持其原值；实际位于目标 worktree 内的文件传给子 Agent 前才转换为 `.worktrees/<name>/` 加上其原本相对于目标 worktree 的后缀，不移动或重建输出。
 
 **Superpowers v5（两步审查）：**
 
@@ -327,13 +358,13 @@ MUST NOT 用旧的自编排流程替代 SKILL.md。细节一律以 SKILL.md / `i
 Read：
   {{SUPERPOWERS_BASE_PATH}}subagent-driven-development/spec-reviewer-prompt.md
 
-用 spec-reviewer-prompt.md 模板构造审查 prompt，派 `task(subagent_type="oracle", ...)` 审查。
+用 spec-reviewer-prompt.md 模板构造审查 prompt，派 `task(subagent_type="oracle", ...)` 审查；按「派发路径要求」提供 `<project-root>` 工作目录、`.worktrees/<name>/...` 审查目标与输入、report 输出位置（如适用）和适用路径规则。
 
 **代码质量审查**：
 Read：
   {{SUPERPOWERS_BASE_PATH}}subagent-driven-development/code-quality-reviewer-prompt.md
 
-用 code-quality-reviewer-prompt.md 模板构造审查 prompt，派 `task(subagent_type="oracle", ...)` 审查。
+用 code-quality-reviewer-prompt.md 模板构造审查 prompt，派 `task(subagent_type="oracle", ...)` 审查；按「派发路径要求」提供 `<project-root>` 工作目录、`.worktrees/<name>/...` 审查目标与输入、report 输出位置（如适用）和适用路径规则。
 
 全部通过 → 标记 tasks.md checkbox 为完成。
 
@@ -341,22 +372,23 @@ Read：
 
 实现与审查都在 SDD 的同一个循环里完成，本命令不另起一套审查流程；审查者按 SKILL.md §3 派发：
 
-- 单任务审查 → SKILL.md 的 Review the task 环节：用 `bash "{{SUPERPOWERS_BASE_PATH}}subagent-driven-development/scripts/review-package" <参数按 usage>` 生成 package，再用 `task-reviewer-prompt.md` 填 prompt、按 `task(subagent_type="oracle", ...)` 派审查者（`TASK_BASE_COMMIT` MUST 在上一个 task 的勾选提交**之后**取，不是 `HEAD~1`，也不是派发前随手取的 `HEAD` —— 这样 `TASK_BASE_COMMIT..HEAD` 只含该 task 的代码改动，不含控制方的 artifact 改动）。
-- 修复 → SKILL.md 的 fix loop 环节（7.x 另有 `references/fix-loop.md`，存在则一并读）。
-- 全分支审查 → SKILL.md 的 Final Review（7.x 另有 `references/final-review.md`）。
+- 单任务审查 → 按 SKILL.md 的 Review the task 环节执行。仅当该版本的 SKILL.md 实际提供并引用 `review-package` 时，才按实际安装脚本的 Usage 生成 package；每次调用独立进入目标 worktree，或仅当 Usage 支持时传 `-C .worktrees/<name>`（DIR 相对该次 shell cwd）。否则遵循该版本实际的审查输入与交接流程。再用 `task-reviewer-prompt.md` 填 prompt、按 `task(subagent_type="oracle", ...)` 派审查者（`TASK_BASE_COMMIT` MUST 在上一个 task 的勾选提交**之后**取，不是 `HEAD~1`，也不是派发前随手取的 `HEAD` —— 这样 `TASK_BASE_COMMIT..HEAD` 只含该 task 的代码改动，不含控制方的 artifact 改动）。
+- 修复 → SKILL.md 的 fix loop 环节（7.x 另有 `references/fix-loop.md`，存在则一并读）；每次修复派发与中断续跑都遵守「派发路径要求」。
+- 全分支审查 → SKILL.md 的 Final Review（7.x 另有 `references/final-review.md`）；按「派发路径要求」提供实际审查输入与路径。
 
 除 SDD 流程之外，OSO 只追加四条额外约束（MUST）：
 
-1. 实现者 report 中 `status = DONE` 的任务，控制方 MUST 在 `openspec/changes/<name>/tasks.md` 勾选对应 checkbox（见 Step 4.5 ③）；其它状态不勾。
+1. 实现者 report 中 `status = DONE` 的任务，控制方 MUST 在 worktree 中的 `openspec/changes/<name>/tasks.md` 勾选对应 checkbox（见 Step 4.5 ③）；这是 shell cwd 位于 worktree 时的 shell-local 路径。若将该文件路径提供给文件工具或子 Agent，MUST 写作 `.worktrees/<name>/openspec/changes/<name>/tasks.md`；其它状态不勾。
 2. MUST NOT 修改 `openspec/schemas/` 下任何文件与 `openspec/config.yaml`。发现确需修改时，STOP 并向 OSO 维护者（oso 仓库 / npm 包作者）报告：说明哪个文件、哪一段、为什么模板本身需要改。执行阶段不得改动这些文件。
 3. 审查者报告只采信结构化区块（Spec Compliance / Issues / Assessment 等）；正文前的过程叙述一律忽略，不据此下结论。缺必需 section 时才用同一 `task_id` 要求重发；仅有过程叙述不触发重发。
-4. **审查者 prompt MUST 带范围声明（MUST）**：每次派审查者，prompt 里 MUST 含一句等价声明 ——「本 task 的 review 范围是 `TASK_BASE_COMMIT..HEAD` 的代码改动；`openspec/changes/<name>/tasks.md` 等 change artifact 由控制方在 Commit 阶段填写，**不属于本 task 的交付物**。若你发现 artifact 状态与 brief 不一致，请报为 ⚠️ 交控制方裁决，**不要判为 task 缺陷**」。MUST NOT 写成「不要检查这一项」—— 那是预先压制发现；要给的是归属与处置路径（上游的 `⚠️ Cannot verify from diff` 通道正好可承接）。
+4. **审查者 prompt MUST 带范围声明（MUST）**：每次派审查者，prompt 里 MUST 含一句等价声明 ——「本 task 的 review 范围是 `TASK_BASE_COMMIT..HEAD` 的代码改动；`.worktrees/<name>/openspec/changes/<name>/tasks.md` 等 change artifact 由控制方在 Commit 阶段填写，**不属于本 task 的交付物**。若你发现 artifact 状态与 brief 不一致，请报为 ⚠️ 交控制方裁决，**不要判为 task 缺陷**」。MUST NOT 写成「不要检查这一项」—— 那是预先压制发现；要给的是归属与处置路径（上游的 `⚠️ Cannot verify from diff` 通道正好可承接）。
 
 ### Step 7: Verification
 
 所有任务完成后，在 worktree 中运行验证：
 
 ```bash
+cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }
 openspec status --change "<name>" --json
 ```
 
@@ -365,7 +397,7 @@ openspec status --change "<name>" --json
 `verify` 与 `retrospective` 属于后续阶段，此时**必然未完成**，`isComplete` 因此必然为 `false` —— 这是正常的。
 MUST NOT 因为 `isComplete: false` 就在本阶段补写这两个 artifact，也不要尝试「补完」。
 
-此外，控制方 MUST 在 worktree 内**独立执行** plan 中约定的测试命令，记录命令、退出码与汇总行中的**测试数量**。数量与 plan 声明不一致时，MUST 先自查原因（用例被跳过、plan 计数口径不同等）：能解释则继续并记入 `## Unverified`，查不出原因才停下报告。`tests 0` 且退出码 0 属假 RED，MUST 停下。实现者报告里的「测试通过」只作线索，不作证据。
+此外，控制方 MUST 在 worktree 内**独立执行** plan 中约定的测试命令；每条测试命令的独立 shell invocation 必须在同一次调用中先执行 `cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }`，再运行测试。若 plan 要求子目录，则在同次 shell 已进入 worktree 后再进入该子目录。记录命令、退出码与汇总行中的**测试数量**。数量与 plan 声明不一致时，MUST 先自查原因（用例被跳过、plan 计数口径不同等）：能解释则继续并记入 `## Unverified`，查不出原因才停下报告。`tests 0` 且退出码 0 属假 RED，MUST 停下。实现者报告里的「测试通过」只作线索，不作证据。
 
 **数量不一致 MUST 先对号，不许一句话带过（MUST）**
 
@@ -389,7 +421,7 @@ MUST NOT 因为 `isComplete: false` 就在本阶段补写这两个 artifact，�
 
 ### Step 8: 落盘裁决并提交
 
-提交前 MUST 把 `openspec/changes/<name>/tasks.md` 末尾四节补齐（`## Decisions` / `## Deferred` / `## Unverified` / `## Verification`），一节一条、写明理由；无内容时留 `—`。这些内容随 change 归档，SDD workspace 删除后仍可追溯。
+提交前 MUST 把 `.worktrees/<name>/openspec/changes/<name>/tasks.md` 末尾四节补齐（`## Decisions` / `## Deferred` / `## Unverified` / `## Verification`），一节一条、写明理由；无内容时留 `—`。这是相对于 `<project-root>` 的文件工具路径。使用 shell 读取该文件时须在同次调用内先进入 worktree，才可使用 `openspec/changes/<name>/tasks.md`。这些内容随 change 归档，SDD workspace 删除后仍可追溯。
 
 四节分工（MUST，不得混装）：
 
@@ -410,20 +442,22 @@ MUST NOT 因为 `isComplete: false` 就在本阶段补写这两个 artifact，�
 - 该提交的 message MUST 写明：改了哪个 artifact、旧值 → 新值、为什么。三要素一行写完：
 
   ```bash
+  cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }
   git commit -m "plan: correct <artifact> <旧值> -> <新值> — <依据>"
   ```
 
   `<旧值>` / `<新值>` 填实际值（版本号、命令写法、计数）；`<依据>` 填判定来源（哪个文件、哪条命令的输出），MUST NOT 只写「修正错误」这类无信息量的表述。
 - message 里 MUST NOT 用 markdown 反引号包命令或代码：双引号下 pwsh 把反引号当转义符（反引号 + `n` 变成换行、反引号 + `t` 变成制表符）、bash 把它当命令替换，message 会在到达 git 之前静默变形。需要引用命令时写裸文本，或整条 message 用单引号包裹。
-- 默认不需要复审。若改动触及验收断言或需求范围（正常情况下应已被上一条拦下），MUST 先做一次 scoped re-review：`bash "<SDD>/scripts/review-package" <参数按 usage>` → `task-reviewer-prompt.md` → `task(subagent_type="oracle", ...)`，结论记入 `## Decisions` 后再提交。
+- 默认不需要复审。若改动触及验收断言或需求范围（正常情况下应已被上一条拦下），MUST 先按已安装 Skill 的实际审查输入流程做一次 scoped re-review；仅当该版本实际提供并引用 `review-package` 时才调用该脚本，再用 `task-reviewer-prompt.md` → `task(subagent_type="oracle", ...)`，结论记入 `## Decisions` 后再提交。
 
 **改了 `plan.md` / `specs/**` 之后的 brief 处置**
 
-brief 是派发时刻的产物，不是批次的缓存 —— 生成时机与派发期间改 plan 的处置写在 Step 5 的「brief MUST 在派发前即时生成」。收尾这一步改完 plan 之后不需要额外动作：下一次任何派发（含 fix loop 续跑）都会用当前 `plan.md` 重新生成 brief。
+对使用文件 brief 的版本，brief 是派发时刻的产物，不是批次的缓存 —— 生成时机与派发期间改 plan 的处置写在 Step 5 的「brief MUST 在派发前即时生成」。收尾这一步改完 plan 之后不需要额外动作：下一次任何派发（含 fix loop 续跑）都会按已安装 Skill 的机制从当前 `plan.md` 更新 brief；没有文件 brief 机制的版本遵循其 Skill 的输入流程。
 
 提交其余的变更：
 
 ```bash
+cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }
 git add -A && git commit -m "<name>: <描述>"
 ```
 
@@ -440,6 +474,6 @@ git add -A && git commit -m "<name>: <描述>"
 ---
 
 **幂等性**：如果某些步骤已完成（如已实现部分任务、已提交），则跳过。
-通过检查 `.worktrees/<name>/` 是否存在、`git status`、tasks.md 的 checkbox 状态等来判断。
+通过检查 `.worktrees/<name>/` 是否存在、从 `<project-root>` 执行 `git -C .worktrees/<name> status`、用文件工具读取 `.worktrees/<name>/openspec/changes/<name>/tasks.md` 的 checkbox 状态等来判断。
 
-**用户中断**：任何时候用户可中断。再次运行 `/opsx-apply` 时从上一次中断处继续。
+**用户中断**：任何时候用户可中断。再次运行 `/opsx-apply` 时从上一次中断处继续；继续前核对 `<project-root>` 工作目录以及 `.worktrees/<name>/...` 输入材料、report 输出位置（如适用）和授权范围，并按「派发路径要求」传递给子 Agent。
