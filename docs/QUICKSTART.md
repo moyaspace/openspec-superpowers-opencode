@@ -88,6 +88,14 @@ oso init my-project                         # 或: openspec-superpowers-opencode
 每个变更在独立的 git worktree（`.worktrees/<name>/` + `feature/<name>` 分支）中隔离，
 main 分支始终保持干净。
 
+### OSO 工件更新命令
+
+```text
+/oso-artifact-update [变更名或更新说明]
+```
+
+参数可省略，也可提供 change 名或更新说明。该命令将已确认的更新追加到已有 change 工件，校验并提交，然后提醒你运行 `/opsx-apply`。它不会创建 change，也不会自动运行 apply、verify 或其他工作流。
+
 ## CLI 命令
 
 | 命令 | 说明 |

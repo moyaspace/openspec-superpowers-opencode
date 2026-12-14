@@ -47,6 +47,10 @@
 | `/opsx-bulk-archive` | 批量归档变更 | 🔴 收尾 |
 | `/opsx-sync` | 同步 spec 文件 | 🔄 同步 |
 
+### OSO 命令（独立于 13 个 OPSX 命令）
+
+`/oso-artifact-update [变更名或更新说明]` 的参数可省略，也可包含 change 名或更新说明。命令将已确认的更新追加到已有 change 工件，校验并提交，最后提醒用户运行 `/opsx-apply`。它不创建 change，也不自动运行 apply 或其他工作流。
+
 ---
 
 ## 三、Git Worktree 隔离机制 [⭐ 核心特性]
