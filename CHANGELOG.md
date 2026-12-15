@@ -19,7 +19,7 @@
 - `/opsx-apply` 明确区分固定在项目根目录的 Agent 工作目录与目标 worktree：文件工具和子 Agent 的仓库路径统一使用带 `.worktrees/<name>/` 前缀的项目根相对路径，覆盖实现、审查、修复续跑和恢复，以及源码、测试、change 工件与 SDD 文件交接；每次独立 shell 调用都重新选择目标 worktree，不沿用上一次 `cd` 的状态。根因是子 Agent 获得的路径基准不明确，不是 `apply_patch` 删除 worktree 前缀或 worktree 编辑授权失效。
 - SDD 脚本参数以实际安装版本的 `SKILL.md` 和 `Usage:` 为准，不调用该版本不存在的脚本或参数；仅在支持时使用 `-C`，从项目根调用时指向 `.worktrees/<name>`，已进入目标 worktree 时使用 `.`。SDD 输出保留实际生成位置：worktree 内按项目根相对路径交接，Git-dir 输出使用真实 Git 路径，项目根外输出保留已授权的真实路径，不移动、重建或伪造输出。
 - `/opsx-apply` 与 Schema 对缺失 worktree 采用一致处理：从项目根创建并验证目标 worktree；目标已存在时不重复创建。
-- 部署的 `AGENTS.md` 明确 apply 完成后的修改授权边界：问题讨论期间只读，确认结论后由用户分别发起 `/oso-artifact-update` 和 `/opsx-apply`；用户明确要求直接修改具体文件或内容时，按该次指定范围执行。该规则不干扰用户已发起命令在规定阶段内的正常修改，也不授权自动启动下一次工作流。
+- 部署的 `AGENTS.md` 将 OpenSpec 工作流规则限定于用户主动发起的工作流：工作流外按用户请求处理，不因未创建 artifacts 或 worktree 而阻止；用户可手动编辑工件，明确要求时 AI 可在指定范围直接修改。工作流内仍保持 worktree 隔离、命令授权边界，以及 apply 后同一 change 的工件更新和再次 apply 流程。
 - `/opsx-finish` 将本地合并的 rebase、临时测试台验证、落地、清理四个阶段改为独立文档标题，便于辨识执行边界。
 
 ### Fixed
