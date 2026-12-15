@@ -16,19 +16,22 @@
 0 发布前核验 ──► 1 bump 版本号 ──► 2 CHANGELOG ──► 3 全量测试
                                                         │
                                                         ▼
-      6 推送 tag（两远端） ◄── 5 git tag ◄── 4c 人工跨平台 ◄── 4b CI 三平台 ◄── 4a 打包
-                │                              ▲
-                │                              └── 未通过 → 修复 → 回到 3
-                ▼
-      7 npm publish + dist-tag ──► 8 发布后验证 ──► 9 GitHub Release（release notes）
+      4a 打包 ──► 4b CI 三平台 ──► 4c 人工跨平台
+                                      │
+                                      ▼
+      5 git tag ──► 6 推送分支（两远端） ──► 7 推送 tag（两远端）
+                                                    │
+                                                    ▼
+      8 npm publish + dist-tag ──► 9 发布后验证 ──► 10 GitHub Release（release notes）
 ```
 
-**四条不可颠倒的顺序**：
+**五条不可颠倒的顺序**：
 
 1. **tag 在验证之后**，不是之前（§5）
 2. **CI 与人工跨平台在 publish 之前**，不是之后（§4b / §4c）
 3. **tag 跟「发布提交」走**——发布提交是 bump 版本号与 `CHANGELOG` 定稿之后的最后一个提交；验证期若还有修复，修完再提交，tag 打在最终 HEAD 上（§5）
 4. **release notes 在发布后验证之后**，不是之前——验证没通过就发公告，等于替一个还没确认可用的版本做宣传（§10）
+5. **先推送已验证的发布分支和 tag，再发布 npm 包**，确保包开始可安装时，两个 Git 远端已有对应的发布提交和 tag（§6–§8）
 
 ---
 
@@ -184,7 +187,7 @@ git tag -a v<ver> -m "<ver>"
   git show v<ver>:package.json | grep '"version"'   # 应为 "<ver>"
   ```
 
-- **本地打错可以重来**（`git tag -d v<ver>`）；**一旦推送，回收代价极高**（见附 A）。
+- **tag 是指向提交的引用，不是提交对象本身**：本地 tag 可删除重建；推送后的 tag 在远端权限允许时也可删除，但已获取该 tag 的本地仓库不会自动同步删除。因此已公开 tag 应按不可变处理，详见附 A。
 
 **发布之后的提交：tag 不移动。**
 
@@ -232,49 +235,7 @@ git push github <branch>
 
 ---
 
-## 7. npm publish 与 dist-tag
-
-```bash
-npm publish
-npm dist-tag add @moyaspace/openspec-superpowers-opencode@<ver> <tag>
-npm view @moyaspace/openspec-superpowers-opencode dist-tags
-```
-
-- **dist-tag 名 MUST NOT 能被解析成 SemVer range**，否则 registry 直接拒绝：
-
-  ```text
-  npm error Tag name must not be a valid SemVer range: v1
-  ```
-
-  被拒的例子：`v1`、`v1.x`、`v1.4`、`1`、`1.1`。原因见官方 `npm-dist-tag` 文档：tag 与版本号共用同一个语法槽（`npm i pkg@<槽>`），`v1` 会被 semver 读成 `>=1.0.0 <2.0.0`，于是「装哪个」产生歧义。**规避办法是选不以数字或字母 `v` 开头的名字。**
-
-  可用的例子：`legacy`、`lts`、`stable`、`v1-lts`、`release-1`。
-
-- **`npm dist-tag` 与 `git tag` 是两回事**，两者都要做，不能互相替代：
-
-  | | git tag | npm dist-tag |
-  |---|---|---|
-  | 位置 | git 仓库 | npm registry |
-  | 决定 | 源码快照 | `npm i pkg@<tag>` 装哪个版本 |
-
-- dist-tag 约定：`latest` 跟随当前发布版本（`npm publish` 自动设置）。维护线（1.x / 2.x）是否各留一个长期 tag **由发布者决定**，不做强制：
-  - 要留：选一个合法名（如 `legacy` 指向最后一个 1.x），2.0.0 发布时 `latest` 自动转到 2.x，`legacy` 不动
-  - 不留：用户用 `npm i pkg@1.1.2` 指定版本号即可，功能上无缺失
-
-- **删除 dist-tag 只能走 CLI，官网没有界面**（`npm dist-tag rm <pkg> <tag>`）；且它是破坏性操作，账号未启用 2FA 时返回 403，需先开 2FA 并带 `--otp`。因此**不要用试错的方式探测哪些名字可用**——`add` 成功的会真的写进 registry，而删不掉。
-- **发布前最后一道自检**（版本号、分支、tag 三者一致）：
-
-  ```bash
-  node -p "require('./package.json').version"
-  git rev-parse --abbrev-ref HEAD
-  git describe --tags --exact-match HEAD
-  ```
-
-- 含凭据与发布动作的步骤**由仓库所有者执行**，不由 AI 代做。
-
----
-
-## 8. 推送 tag
+## 7. 推送 tag
 
 ```bash
 git push origin v<ver>
@@ -282,7 +243,7 @@ git push github v<ver>
 ```
 
 - **两个远端都要推**。本仓库既有惯例：`v1.0.1`–`v1.1.1` 的全部 tag 在 `origin` 与 `github` 上都存在。
-- 校验（**必须带 `refs/tags/v<ver>*` 通配**，见下）：
+- 校验（**必须带 `refs/tags/v<ver>*` 通配**）：
 
   ```bash
   git ls-remote --tags origin "refs/tags/v<ver>*"
@@ -295,12 +256,38 @@ git push github v<ver>
 
 ---
 
+## 8. npm publish 与 dist-tag
+
+只有发布分支和 annotated tag 都已推送并核验，才发布 npm 包：
+
+```bash
+npm publish
+npm dist-tag add @moyaspace/openspec-superpowers-opencode@<ver> <tag>
+npm view @moyaspace/openspec-superpowers-opencode dist-tags
+```
+
+- **dist-tag 名 MUST NOT 能被解析成 SemVer range**，否则 registry 直接拒绝。`v1`、`v1.x`、`v1.4`、`1`、`1.1` 都会被拒；应选择 `legacy`、`lts`、`stable`、`v1-lts`、`release-1` 等名称。
+- **`npm dist-tag` 与 `git tag` 是两回事**：Git tag 定位源码快照，npm dist-tag 决定 `npm i pkg@<tag>` 安装哪个版本；两者不能互相替代。
+- `latest` 随 `npm publish` 自动指向当前版本。是否为维护线另设长期 dist-tag 由发布者决定。
+- **删除 dist-tag 只能走 CLI**（`npm dist-tag rm <pkg> <tag>`）；不要用试错方式探测名称，成功添加会立即修改 registry。
+- **发布前最后一道自检**（版本号、分支、tag 三者一致）：
+
+  ```bash
+  node -p "require('./package.json').version"
+  git rev-parse --abbrev-ref HEAD
+  git describe --tags --exact-match HEAD
+  ```
+
+- 含凭据与发布动作的步骤**由仓库所有者执行**，不由 AI 代做。
+
+---
+
 ## 9. 发布后验证
 
 - **全新环境**：干净目录 `npm i -g @moyaspace/openspec-superpowers-opencode@<ver>` → `oso --version` → `oso init` 端到端可用。
 - **棕地升级**：构造「已装上一个版本」的项目（旧命令文件 + `openspec/config.yaml` + `.opencode/install-manifest.json`），重跑 `oso init` → 变更的命令与模板逐字一致、部署后验证通过、exit 0。
 - **版本写入正确**：`oso init` 落盘的版本是 `<ver>`，模板中不含 `@latest` 之类浮动引用。
-- **dist-tag 正确**：`npm view ... dist-tags` 中 `latest` 指向 `<ver>`；若按 §7 另设了维护线 tag，该 tag 也指向预期版本。
+- **dist-tag 正确**：`npm view ... dist-tags` 中 `latest` 指向 `<ver>`；若按 §8 另设了维护线 tag，该 tag 也指向预期版本。
 - 发布后若发现缺陷：**不要试图用同一个版本号重发**（见附 A）。
 
 ---
@@ -361,11 +348,22 @@ gh release create v<ver> --title "<ver>" --notes-file local/docs/YYYY-MM-DD-rele
 | 场景 | 做法 | 注意 |
 |---|---|---|
 | tag 打错（还在本地） | `git tag -d v<ver>` 后重打 | 成本≈0 |
-| tag 已推送 | `git push origin :refs/tags/v<ver>` 两个远端都删 | **别人 fetch 过就会留下悬空引用**；宁可发补丁版本 |
+| tag 已推送，但 npm 尚未发布 | 先确认没有外部消费者，再分别删除两个远端的 tag；修正并重新验证发布提交后重打、推送 tag | 远端 tag 在权限允许时可删除，但已 fetch 的本地副本不会自动删除；如果 tag 已被外部使用，保留旧 tag 并改用新版本号 |
+| npm 已发布，之后发现 tag 或包内容有误 | 保留已公开的 tag 和版本，发布修复版本；必要时对错误版本执行 `npm deprecate` | 不移动或删除已公开 tag，不复用已发布版本号；同版本号不可重发 |
 | 分支推错（推到了错误的远端/分支） | 先确认没有 CI 消费方，再删远端分支 | 已触发的 CI run 无法撤销记录 |
-| npm 已 publish 但发现严重问题 | **72 小时内**可 `npm unpublish <pkg>@<ver>`；超过 72 小时只能 `npm deprecate` 并尽快发补丁版本 | **同一个版本号不可复用**：unpublish 之后重新 publish 同号在多数配置下被拒 |
-| dist-tag 指错 | `npm dist-tag add <pkg>@<旧版本> <tag>` 指回去 | dist-tag 可反复覆盖，无副作用。**改不了 `/@` 部分**——tag 名本身不合法时（如 `v1`）只能换名，见 §7 |
+| npm 已 publish 但发现严重问题 | 尽快发布补丁版本并 deprecate 有问题的版本；紧急情况下按 npm unpublish 规则评估是否撤下 | 即使撤下 npm 包，也不移动或删除 Git tag，且同一个版本号不可复用 |
+| dist-tag 指错 | `npm dist-tag add <pkg>@<旧版本> <tag>` 指回去 | dist-tag 可反复覆盖，无副作用。**改不了 `/@` 部分**——tag 名本身不合法时（如 `v1`）只能换名，见 §8 |
 | 发布后发现只是文档错 | 发补丁版本修；**不要**为了改 README 而 unpublish | npm 页面渲染的是 tarball 内的 README |
+
+tag 已推送但 npm 尚未发布时，只有确认没有外部消费者后才删除并重打。分别删除远端和本地引用：
+
+```bash
+git push origin :refs/tags/v<ver>
+git push github :refs/tags/v<ver>
+git tag -d v<ver>
+```
+
+修正发布提交并重新完成验证后，再创建 annotated tag 并推送。若 tag 已被外部使用，就保留旧 tag、改用新版本号；npm 已发布后也按上表保留公开 tag，不移动或删除。
 
 **紧急路径**（凭据泄露 / 账号被接管）：轮换 npm token、检查 `npm owner ls`、对受影响版本 `npm deprecate` 并在 GitHub 发安全公告。凭据本身**绝不写进本文件或任何仓库文件**。
 
