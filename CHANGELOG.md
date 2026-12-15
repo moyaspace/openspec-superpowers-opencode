@@ -3,6 +3,30 @@
 本文件记录 `@moyaspace/openspec-superpowers-opencode`（`oso`）的对外变更，自 1.1.2 起维护（此前版本无 CHANGELOG）。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [1.2.0] - 2026-12-15
+
+> 发布前草稿，尚未发布；日期在实际发布时确认。
+
+### Added
+
+- 新增 `/oso-artifact-update`：根据已确认的讨论结论，向已有 change 工件追加需求、计划或验收更新；读取实际 schema 与工件指令，校验后只提交本次涉及的工件，并提示用户另行运行 `/opsx-apply`。该命令不创建 change，也不自动启动后续工作流。
+- `/opsx-finish` 的收尾菜单由 4 项扩展为 6 项，新增按任务定义或用户指定执行的自定义流程；提交、测试、回顾、归档、基础分支确认及适用的清理检查仍保留。
+- `oso init` 成功完成后，以及 CLI 顶层英文和中文帮助中，显示项目 GitHub Star 邀请。
+
+### Changed
+
+- 修复 `/opsx-apply` 的子任务路径时对时错问题：子任务构造 `apply_patch` 参数时会混用基础分支与目标 worktree 的绝对路径，错误在工具调用前已经形成。指向基础分支时，权限提示可能导致基础分支被误改；用户拒绝授权则子任务直接中断。子 Agent 不会自行纠错或重新派发，必须由人介入纠错并亲自重新派发任务，造成流程中断和重复等待。
+- `/opsx-apply` 明确区分固定在项目根目录的 Agent 工作目录与目标 worktree：文件工具和子 Agent 的仓库路径统一使用带 `.worktrees/<name>/` 前缀的项目根相对路径，覆盖实现、审查、修复续跑和恢复，以及源码、测试、change 工件与 SDD 文件交接；每次独立 shell 调用都重新选择目标 worktree，不沿用上一次 `cd` 的状态。根因是子 Agent 获得的路径基准不明确，不是 `apply_patch` 删除 worktree 前缀或 worktree 编辑授权失效。
+- SDD 脚本参数以实际安装版本的 `SKILL.md` 和 `Usage:` 为准，不调用该版本不存在的脚本或参数；仅在支持时使用 `-C`，从项目根调用时指向 `.worktrees/<name>`，已进入目标 worktree 时使用 `.`。SDD 输出保留实际生成位置：worktree 内按项目根相对路径交接，Git-dir 输出使用真实 Git 路径，项目根外输出保留已授权的真实路径，不移动、重建或伪造输出。
+- `/opsx-apply` 与 Schema 对缺失 worktree 采用一致处理：从项目根创建并验证目标 worktree；目标已存在时不重复创建。
+- 部署的 `AGENTS.md` 明确 apply 完成后的修改授权边界：问题讨论期间只读，确认结论后由用户分别发起 `/oso-artifact-update` 和 `/opsx-apply`；用户明确要求直接修改具体文件或内容时，按该次指定范围执行。该规则不干扰用户已发起命令在规定阶段内的正常修改，也不授权自动启动下一次工作流。
+- `/opsx-finish` 将本地合并的 rebase、临时测试台验证、落地、清理四个阶段改为独立文档标题，便于辨识执行边界。
+
+### Fixed
+
+- `/opsx-finish` 清理开发资源前检查已暂存、未暂存和未跟踪文件；有残留时逐项确认是提交并落地还是放弃，不自动 stash、提交或丢弃残留。显式选择丢弃变更也不能代替残留文件确认。
+- `/opsx-finish` 在本地合并、PR 合入和自定义收尾的清理前，核实当前 feature 提交已进入已确认的基础分支；squash 合入还须核对实际落地记录。证据不足则停止并保留资源，不因普通删分支失败而改用强删。
+
 ## [1.1.2] - 2026-11-15
 
 ### 升级前必读
