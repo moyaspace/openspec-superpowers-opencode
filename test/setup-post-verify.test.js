@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 import { initProject, verifyDeploymentPostInit } from '../dist/setup/index.js';
 import { createContext } from '../dist/setup/context.js';
+import { createConsoleReporter, progressFromReporter } from '../dist/setup/console-reporter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
@@ -109,6 +110,94 @@ test('部署后验证：正常情况下 init 通过，且模板命令全部落�
         );
     }
 });
+
+const nextStepExpectations = {
+    en: {
+        title: 'Next steps:',
+        createText: 'create a new change with all planning artifacts in one step',
+        convergeText: 'converge an existing or interrupted change',
+        stepwiseText: 'create and refine artifacts step by step',
+        withVerify: 'Full workflow (with verification):',
+        withoutVerify: 'Short workflow (without a separate verification step):',
+        shim: 'openspec shim active',
+        star: '⭐ If oso is useful to you, consider giving it a star on GitHub!',
+    },
+    'zh-CN': {
+        title: '下一步：',
+        createText: '创建新变更，并一次生成全部规划工件',
+        convergeText: '收敛已有或中断的变更',
+        stepwiseText: '逐步创建和完善工件',
+        withVerify: '完整工作流（包含验证）：',
+        withoutVerify: '简化工作流（不单独运行验证）：',
+        shim: 'openspec 垫片已生效',
+        star: '⭐ 如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！',
+    },
+    'zh-TW': {
+        title: '下一步：',
+        createText: '建立新變更，並一次產生所有規劃工件',
+        convergeText: '收斂既有或中斷的變更',
+        stepwiseText: '逐步建立及完善工件',
+        withVerify: '完整工作流程（包含驗證）：',
+        withoutVerify: '簡化工作流程（不另外執行驗證）：',
+        shim: 'openspec 垫片已生效',
+        star: '⭐ 如果 oso 對你有幫助，歡迎在 GitHub 上為專案點個 Star！',
+    },
+};
+
+for (const [lang, expected] of Object.entries(nextStepExpectations)) {
+    test(`init 成功指引：${lang} 输出本地化入口、两种工作流和末尾 Star 区块`, async (t) => {
+        const events = [];
+        const result = await initProject({
+            ...initOptions(t, { lang }),
+            progress: event => events.push(event),
+        });
+        assert.equal(result.success, true, `${lang}: 成功 init 必须保留成功语义`);
+        const lines = events.filter(event => event.type === 'info').map(event => event.text);
+        const titleIndex = lines.indexOf(expected.title);
+        assert.ok(titleIndex >= 0, `${lang}: 必须输出本地化的下一步标题`);
+        const guidance = lines.slice(titleIndex).join('\n');
+        const entryLines = lines.slice(titleIndex).filter(line => /\/opsx-/.test(line));
+        assert.deepEqual(entryLines.slice(0, 3).map(line => line.match(/\/opsx-[a-z]+/)[0]),
+            ['/opsx-propose', '/opsx-ff', '/opsx-new'], `${lang}: 创建入口必须依次为 propose、ff、new`);
+        assert.ok(entryLines[0].includes(expected.createText), `${lang}: propose 必须说明一次生成新变更的全部规划工件`);
+        assert.ok(entryLines[1].includes(expected.convergeText), `${lang}: ff 必须说明收敛已有或中断的变更`);
+        assert.ok(entryLines[2].includes(expected.stepwiseText), `${lang}: 必须说明逐步创建和完善工件`);
+        assert.deepEqual(entryLines[2].match(/\/opsx-[a-z]+/g), ['/opsx-new', '/opsx-continue'], `${lang}: 逐步工件流程必须包含 new 和 continue`);
+        const withVerify = lines.find(line => line.includes(expected.withVerify));
+        const withoutVerify = lines.find(line => line.includes(expected.withoutVerify));
+        assert.ok(withVerify, `${lang}: 必须输出包含验证的本地化工作流`);
+        assert.ok(withoutVerify, `${lang}: 必须输出不单独运行验证的本地化工作流`);
+        assert.deepEqual(withVerify.match(/\/opsx-[a-z]+/g),
+            ['/opsx-propose', '/opsx-apply', '/opsx-verify', '/opsx-finish'], `${lang}: 完整工作流必须在 apply 后验证并以 finish 结束`);
+        assert.deepEqual(withoutVerify.match(/\/opsx-[a-z]+/g),
+            ['/opsx-propose', '/opsx-apply', '/opsx-finish'], `${lang}: 简化工作流必须省略 verify 并以 finish 结束`);
+        assert.ok(guidance.includes('/opsx-onboard'), `${lang}: 必须保留引导式入门`);
+        assert.ok(guidance.includes('docs/QUICKSTART.md'), `${lang}: 必须保留快速开始指南`);
+
+        const superpowersIndex = events.findIndex(event => event.type === 'pass' && event.item === 'Superpowers installed');
+        assert.ok(superpowersIndex >= 0, `${lang}: 必须报告 Superpowers 安装状态`);
+        assert.deepEqual(events.slice(superpowersIndex + 1, superpowersIndex + 3),
+            [{ type: 'pass', item: expected.shim }, { type: 'blank' }], `${lang}: shim 状态必须紧随 Superpowers，之后保留分隔空白`);
+        assert.equal(events[superpowersIndex + 3].type, 'step', `${lang}: 前提条件分隔后必须进入下一步`);
+
+        assert.equal(events.at(-3).type, 'blank', `${lang}: Star 区块前必须有分隔空白`);
+        assert.equal(lines.at(-1), '  https://github.com/moyaspace/openspec-superpowers-opencode', `${lang}: Star 区块第二行必须是 GitHub URL`);
+        assert.deepEqual(events.at(-2), { type: 'raw', text: expected.star }, `${lang}: Star 邀请必须本地化并以 ⭐ 开始`);
+        assert.equal(events.at(-1).text, lines.at(-1), `${lang}: URL 后不得再输出其他事件`);
+
+        const output = [];
+        const log = t.mock.method(console, 'log', line => output.push(line));
+        const progress = progressFromReporter(createConsoleReporter({ noColor: true }));
+        for (const event of events) progress(event);
+        log.mock.restore();
+        assert.equal(output.at(-3), '', `${lang}: reporter 必须保留 Star 区块前的空行`);
+        assert.equal(output.at(-2), expected.star, `${lang}: reporter 必须在最后区块输出以 ⭐ 开始的本地化邀请`);
+        assert.equal(output.at(-1).trim(), 'https://github.com/moyaspace/openspec-superpowers-opencode', `${lang}: 实际输出必须以 GitHub URL 结尾`);
+        const installedLine = output.findIndex(line => line.includes('Superpowers installed'));
+        assert.ok(output[installedLine + 1].includes(expected.shim), `${lang}: 实际输出中前提条件与 shim 状态必须相邻`);
+        assert.equal(output[installedLine + 2], '', `${lang}: 实际输出必须保留前提条件后的分隔空行`);
+    });
+}
 
 test('部署后验证：删除 dist/cli/index.js 后 init 必须失败并指名入口', async (t) => {
     const toolRoot = toolRootFixture(t);

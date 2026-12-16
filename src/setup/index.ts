@@ -625,8 +625,6 @@ async function initProject(options: SetupOptions = {}): Promise<ProjectResult> {
     const superpowers = resolveSuperpowers(options);
     p({ type: 'pass', item: 'Superpowers installed' });
 
-    p({ type: 'blank' });
-
     // ---- 垫片自检（BUG004）：0/8 之后确认 openspec 已是垫片且 openspec-orig 存在 ----
     // 垫片是全局状态，不属于本次 init 写入目标目录的内容。失败不中止 init：
     // 只提示、跳过，走完 1/8…8/8，结尾给出可照抄的修复命令。
@@ -938,12 +936,45 @@ async function initProject(options: SetupOptions = {}): Promise<ProjectResult> {
 
     p({ type: 'banner-init' });
     p({ type: 'blank' });
-    p({ type: 'info', text: t('下一步：', 'Next steps:') });
-    p({ type: 'info', text: t('  0. 快速开始指南在安装目录 docs/QUICKSTART.md', '  0. Quick start guide at docs/QUICKSTART.md in installation directory') });
-    p({ type: 'info', text: t('  1. /opsx-ff <功能名>, /opsx-new, /opsx-propose 创建第一个变更', '  1. /opsx-ff <feature-name>, /opsx-new, /opsx-propose to create your first change') });
-    p({ type: 'info', text: t('  2. /opsx-onboard 进行引导式入门', '  2. /opsx-onboard for guided onboarding') });
+    const nextSteps = options.lang === 'zh-CN'
+        ? [
+            '下一步：',
+            '  0. 快速开始指南：安装目录中的 docs/QUICKSTART.md',
+            '  1. /opsx-propose <功能名>：创建新变更，并一次生成全部规划工件',
+            '  2. /opsx-ff <功能名>：收敛已有或中断的变更，补齐缺少的工件并保留已完成内容',
+            '  3. /opsx-new <功能名> 后运行 /opsx-continue <功能名>：逐步创建和完善工件',
+            '  4. 完整工作流（包含验证）：/opsx-propose <功能名> → /opsx-apply → /opsx-verify → /opsx-finish',
+            '  5. 简化工作流（不单独运行验证）：/opsx-propose <功能名> → /opsx-apply → /opsx-finish',
+            '  6. /opsx-onboard：引导式入门',
+        ]
+        : options.lang === 'zh-TW'
+            ? [
+                '下一步：',
+                '  0. 快速開始指南：安裝目錄中的 docs/QUICKSTART.md',
+                '  1. /opsx-propose <功能名稱>：建立新變更，並一次產生所有規劃工件',
+                '  2. /opsx-ff <功能名稱>：收斂既有或中斷的變更，補齊缺少的工件並保留已完成內容',
+                '  3. /opsx-new <功能名稱> 後執行 /opsx-continue <功能名稱>：逐步建立及完善工件',
+                '  4. 完整工作流程（包含驗證）：/opsx-propose <功能名稱> → /opsx-apply → /opsx-verify → /opsx-finish',
+                '  5. 簡化工作流程（不另外執行驗證）：/opsx-propose <功能名稱> → /opsx-apply → /opsx-finish',
+                '  6. /opsx-onboard：引導式入門',
+            ]
+            : [
+                'Next steps:',
+                '  0. Quick start guide at docs/QUICKSTART.md in the installation directory',
+                '  1. /opsx-propose <feature-name>: create a new change with all planning artifacts in one step',
+                '  2. /opsx-ff <feature-name>: converge an existing or interrupted change, filling missing artifacts and keeping completed work',
+                '  3. Run /opsx-new <feature-name>, then /opsx-continue <feature-name>: create and refine artifacts step by step',
+                '  4. Full workflow (with verification): /opsx-propose <feature-name> → /opsx-apply → /opsx-verify → /opsx-finish',
+                '  5. Short workflow (without a separate verification step): /opsx-propose <feature-name> → /opsx-apply → /opsx-finish',
+                '  6. /opsx-onboard for guided onboarding',
+            ];
+    for (const text of nextSteps) p({ type: 'info', text });
     p({ type: 'blank' });
-    p({ type: 'info', text: t('如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！', 'If oso is useful to you, consider giving it a star on GitHub!') });
+    p({ type: 'raw', text: options.lang === 'zh-CN'
+        ? '⭐ 如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！'
+        : options.lang === 'zh-TW'
+            ? '⭐ 如果 oso 對你有幫助，歡迎在 GitHub 上為專案點個 Star！'
+            : '⭐ If oso is useful to you, consider giving it a star on GitHub!' });
     p({ type: 'info', text: '  https://github.com/moyaspace/openspec-superpowers-opencode' });
 
     return { success: true, plan, manifest, verification, lockVerification };
