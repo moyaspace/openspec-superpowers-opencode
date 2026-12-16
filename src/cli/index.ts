@@ -72,7 +72,7 @@ const helpText = lang === 'zh-CN' || lang === 'zh-TW' ? `
     oso registry remove <name>    注册表删除变更
     oso registry list             列出所有活跃变更
     oso registry reset            重置注册表为空
-    oso verify                   验证系统完整性（5 项检查）
+    oso verify                    验证系统完整性（5 项检查）
     oso registry verify           轻量验证（仅 oso-change-registry.json + worktree）
     oso install-shims             安装/修复垫片脚本
     oso uninstall-shims           卸除垫片脚本，恢复原始 openspec
@@ -90,18 +90,23 @@ const helpText = lang === 'zh-CN' || lang === 'zh-TW' ? `
     mkdir my-project && cd my-project
     oso init --lang en
 
-  说明:
-    复制模板 → git init → 安装配置 → 首次提交
+  在 OpenCode 中打开项目后的工作流:
+    路径一（快速完成）:
+      /opsx-propose <name>  创建变更及全部规划 artifacts
+      /opsx-apply           开始实现
+      /opsx-finish          测试、归档，并选择合并/清理等收尾方式
 
-  在 OpenCode 中打开项目后的完整工作流:
-    /opsx-ff <功能名>    创建变更并生成全部 artifacts
-    /opsx-apply          获取上下文，开始实现
-    /opsx-verify         验证实现 vs 规格
-    /opsx-finish         完成变更（合并/清理）
-    /opsx-archive        归档变更
+    路径二（显式验证）:
+      /opsx-propose <name>  创建变更及全部规划 artifacts
+      /opsx-apply           开始实现
+      /opsx-verify          对照规格和任务验证实现
+      /opsx-finish          测试、归档，并选择合并/清理等收尾方式
 
-  如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！
-  https://github.com/moyaspace/openspec-superpowers-opencode
+    /opsx-ff <name>         从任意状态补全缺失 artifacts，跳过已完成项，推进到可实现状态
+    /opsx-new <name>        创建变更骨架；之后用 /opsx-continue 逐项创建 artifacts
+
+⭐ 如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！
+https://github.com/moyaspace/openspec-superpowers-opencode
 ` : `
  Usage:
     oso init [dir] [--lang zh-CN|zh-TW|en]  Init project
@@ -112,7 +117,7 @@ const helpText = lang === 'zh-CN' || lang === 'zh-TW' ? `
     oso registry remove <name>    Remove change from registry
     oso registry list             List active changes
     oso registry reset            Reset registry to empty
-    oso verify                   Verify system integrity (5 checks)
+    oso verify                    Verify system integrity (5 checks)
     oso registry verify           Lightweight verify (only oso-change-registry.json + worktree)
     oso install-shims             Install/repair shim scripts
     oso uninstall-shims           Uninstall shim scripts, restore original openspec
@@ -130,18 +135,23 @@ const helpText = lang === 'zh-CN' || lang === 'zh-TW' ? `
     mkdir my-project && cd my-project
     oso init --lang en
 
-  Description:
-    Copy template → git init → install config → first commit
+  Workflow after opening the project in OpenCode:
+    Path 1 (quick completion):
+      /opsx-propose <name>  Create the change and all planning artifacts
+      /opsx-apply           Start implementation
+      /opsx-finish          Test, archive, then choose merge/cleanup or another finish option
 
-  Full workflow after opening project in OpenCode:
-    /opsx-ff <name>     Create change and generate all artifacts
-    /opsx-apply         Get context, start implementation
-    /opsx-verify        Verify implementation vs specs
-    /opsx-finish        Complete change (merge/cleanup)
-    /opsx-archive       Archive change
+    Path 2 (explicit verification):
+      /opsx-propose <name>  Create the change and all planning artifacts
+      /opsx-apply           Start implementation
+      /opsx-verify          Verify implementation against specs and tasks
+      /opsx-finish          Test, archive, then choose merge/cleanup or another finish option
 
-  If oso is useful to you, consider giving it a star on GitHub!
-  https://github.com/moyaspace/openspec-superpowers-opencode
+    /opsx-ff <name>         From any state, create missing artifacts, skip completed ones, and make the change apply-ready
+    /opsx-new <name>        Scaffold a change; use /opsx-continue to create artifacts one at a time
+
+⭐ If oso is useful to you, consider giving it a Star on GitHub!
+https://github.com/moyaspace/openspec-superpowers-opencode
 `;
 
 const KNOWN_SUBCOMMANDS = ['init', 'reset', 'dry-run', 'ensure-worktree', 'registry', 'verify', 'install-shims', 'uninstall-shims', 'remove-worktree'];

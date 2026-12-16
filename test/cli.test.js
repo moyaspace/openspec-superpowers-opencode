@@ -456,20 +456,56 @@ function runCliIsolated(tmp, bin, ...args) {
 }
 
 describe('oso command guidance', () => {
-    test('top-level help includes the GitHub star invitation in English and Chinese', () => {
-        const helpOutputs = [
-            { args: ['--help'], invitation: 'If oso is useful to you' },
-            { args: ['--help', '--lang', 'zh-CN'], invitation: '如果 oso 对你有帮助' },
-        ];
-
-        for (const { args, invitation } of helpOutputs) {
-            const result = runCli(...args);
-
+    test('top-level help aligns the registry reset and verify descriptions in both languages', () => {
+        for (const lang of ['en', 'zh-CN']) {
+            const result = runCli('--help', '--lang', lang);
             assert.equal(result.code, 0);
-            assert.ok(result.stdout.includes(invitation), `${args.join(' ')} must include a localized star invitation`);
-            assert.ok(result.stdout.includes('https://github.com/moyaspace/openspec-superpowers-opencode'));
+            const lines = result.stdout.split('\n');
+            const resetLine = lines.find(line => line.includes('oso registry reset'));
+            const verifyLine = lines.find(line => /^\s*oso verify\s/.test(line));
+
+            assert.ok(resetLine, `${lang}: help must include registry reset`);
+            assert.ok(verifyLine, `${lang}: help must include verify`);
+            assert.equal(
+                resetLine.indexOf(lang === 'en' ? 'Reset registry' : '重置注册表'),
+                verifyLine.indexOf(lang === 'en' ? 'Verify system' : '验证系统'),
+                `${lang}: registry reset and verify descriptions must start in the same column`,
+            );
         }
     });
+
+    for (const lang of ['en', 'zh-CN', 'zh-TW']) {
+        test(`top-level help documents both workflows (${lang})`, () => {
+            const result = runCli('--help', '--lang', lang);
+            const output = result.stdout;
+
+            assert.equal(result.code, 0);
+            const workflows = output.split(/\n\s*\n/)
+                .filter(block => block.includes('/opsx-propose <name>'))
+                .map(block => block.match(/\/opsx-[a-z-]+/g));
+            assert.deepEqual(workflows, [
+                ['/opsx-propose', '/opsx-apply', '/opsx-finish'],
+                ['/opsx-propose', '/opsx-apply', '/opsx-verify', '/opsx-finish'],
+            ], 'help must show both ordered paths, with explicit verification optional');
+
+            assert.match(output, /\/opsx-ff.*(?:any state|任何状态|任意状态)/i, 'ff must explain its convergence semantics');
+            assert.match(output, /\/opsx-ff.*(?:missing|缺失).*(?:skip|跳过)/i, 'ff must generate missing artifacts and skip completed ones');
+            assert.match(output, /\/opsx-new.*(?:scaffold|骨架).*\/opsx-continue/i, 'new must explain scaffolding and continue semantics');
+            assert.match(output, /\/opsx-finish.*(?:test|测试).*(?:archive|归档).*(?:merge|合并).*(?:clean|清理)/i, 'finish must include testing, archiving, and merge/cleanup choices');
+            assert.doesNotMatch(output, /\/opsx-archive/, 'archive must not be presented as a required follow-up');
+            assert.doesNotMatch(output, /Description:|说明:|复制模板\s*→\s*git init|Copy template\s*→\s*git init/i, 'init-step Description must be omitted');
+        });
+
+        test(`top-level help ends with a localized marked Star block (${lang})`, () => {
+            const result = runCli('--help', '--lang', lang);
+
+            assert.equal(result.code, 0);
+            const finalBlock = result.stdout.trim().split(/\n\s*\n/).at(-1);
+            assert.ok(finalBlock.startsWith('⭐'), 'the final help block must begin with the Star marker');
+            assert.match(finalBlock, /^⭐[^\n]*Star[^\n]*\n\s*https:\/\/github\.com\/moyaspace\/openspec-superpowers-opencode$/i);
+            assert.match(finalBlock, lang === 'en' ? /GitHub/ : /[\u4e00-\u9fff]/, 'invitation must use the selected language');
+        });
+    }
 
     test('help has zero exact openspec-superpowers-opencode mentions (en/zh)', () => {
         for (const cliArgs of [['--help'], ['--help', '--lang', 'zh-CN']]) {
