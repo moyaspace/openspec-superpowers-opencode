@@ -181,7 +181,7 @@ for (const [lang, expected] of Object.entries(nextStepExpectations)) {
         assert.equal(events[superpowersIndex + 3].type, 'step', `${lang}: 前提条件分隔后必须进入下一步`);
 
         assert.equal(events.at(-3).type, 'blank', `${lang}: Star 区块前必须有分隔空白`);
-        assert.equal(lines.at(-1), '  https://github.com/moyaspace/openspec-superpowers-opencode', `${lang}: Star 区块第二行必须是 GitHub URL`);
+        assert.equal(lines.at(-1), ' https://github.com/moyaspace/openspec-superpowers-opencode', `${lang}: URL 事件文本提供一个空格，交由 reporter 补齐缩进`);
         assert.deepEqual(events.at(-2), { type: 'raw', text: expected.star }, `${lang}: Star 邀请必须本地化并以 ⭐ 开始`);
         assert.equal(events.at(-1).text, lines.at(-1), `${lang}: URL 后不得再输出其他事件`);
 
@@ -192,7 +192,7 @@ for (const [lang, expected] of Object.entries(nextStepExpectations)) {
         log.mock.restore();
         assert.equal(output.at(-3), '', `${lang}: reporter 必须保留 Star 区块前的空行`);
         assert.equal(output.at(-2), expected.star, `${lang}: reporter 必须在最后区块输出以 ⭐ 开始的本地化邀请`);
-        assert.equal(output.at(-1).trim(), 'https://github.com/moyaspace/openspec-superpowers-opencode', `${lang}: 实际输出必须以 GitHub URL 结尾`);
+        assert.equal(output.at(-1), '   https://github.com/moyaspace/openspec-superpowers-opencode', `${lang}: 实际输出中的 URL 必须与 Star 邀请对齐`);
         const installedLine = output.findIndex(line => line.includes('Superpowers installed'));
         assert.ok(output[installedLine + 1].includes(expected.shim), `${lang}: 实际输出中前提条件与 shim 状态必须相邻`);
         assert.equal(output[installedLine + 2], '', `${lang}: 实际输出必须保留前提条件后的分隔空行`);

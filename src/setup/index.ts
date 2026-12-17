@@ -975,7 +975,7 @@ async function initProject(options: SetupOptions = {}): Promise<ProjectResult> {
         : options.lang === 'zh-TW'
             ? '⭐ 如果 oso 對你有幫助，歡迎在 GitHub 上為專案點個 Star！'
             : '⭐ If oso is useful to you, consider giving it a star on GitHub!' });
-    p({ type: 'info', text: '  https://github.com/moyaspace/openspec-superpowers-opencode' });
+    p({ type: 'info', text: ' https://github.com/moyaspace/openspec-superpowers-opencode' });
 
     return { success: true, plan, manifest, verification, lockVerification };
 }
