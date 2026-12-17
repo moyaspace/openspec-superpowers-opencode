@@ -106,7 +106,7 @@ const helpText = lang === 'zh-CN' || lang === 'zh-TW' ? `
     /opsx-new <name>        创建变更骨架；之后用 /opsx-continue 逐项创建 artifacts
 
 ⭐ 如果 oso 对你有帮助，欢迎在 GitHub 上给项目点个 Star！
-https://github.com/moyaspace/openspec-superpowers-opencode
+   https://github.com/moyaspace/openspec-superpowers-opencode
 ` : `
  Usage:
     oso init [dir] [--lang zh-CN|zh-TW|en]  Init project
@@ -151,7 +151,7 @@ https://github.com/moyaspace/openspec-superpowers-opencode
     /opsx-new <name>        Scaffold a change; use /opsx-continue to create artifacts one at a time
 
 ⭐ If oso is useful to you, consider giving it a Star on GitHub!
-https://github.com/moyaspace/openspec-superpowers-opencode
+   https://github.com/moyaspace/openspec-superpowers-opencode
 `;
 
 const KNOWN_SUBCOMMANDS = ['init', 'reset', 'dry-run', 'ensure-worktree', 'registry', 'verify', 'install-shims', 'uninstall-shims', 'remove-worktree'];
