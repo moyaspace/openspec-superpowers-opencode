@@ -76,7 +76,8 @@ This is an **agent-driven** operation - you will read delta specs and directly e
 
    d. **Create new main spec** if capability doesn't exist yet:
       - Create `openspec/specs/<capability>/spec.md`
-      - Add Purpose section (can be brief, mark as TBD)
+      - Add a Purpose section based on the available delta, proposal, and artifact evidence
+      - If the available evidence is insufficient and archive would generate `TBD - created by archiving change <name>. Update Purpose after archive.`, treat that text as an archive fallback only: report it for manual review, do not treat it as a valid Purpose, and do not block archive
       - Add Requirements section with the ADDED requirements
 
 5. **Show summary**
