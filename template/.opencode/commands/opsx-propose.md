@@ -193,6 +193,10 @@ d. 显示 "✓ Created <artifact-id>"
 
 e. 循环直到没有可处理的 artifact——即所有非 post-apply artifact 均为 `"done"`
 
+### Step 5a: 对齐 capability Purpose
+
+`specs` artifacts 完成后，按 schema 中的 Purpose 规则处理新 capability：缺少 Purpose、内容为空或仍是归档占位时，仅在 proposal 和 requirements 足以支持时补写。delta spec 缺失或依据不足时，不编造内容，在最终输出标记 `needs manual review` 并继续；只有文件读写失败才停止。
+
 ### Step 6: 提交 artifacts 并退出 worktree（cd 回项目根，不切换分支）
 
 ```bash
@@ -207,6 +211,7 @@ cd <project-root>
 - 分支：`feature/<name>`
 - 基础分支：`<BASE_BRANCH>`
 - 已创建：`<N>` 个 artifacts
+- Purpose 待复核项：`<capability>`，或「无」
 - 提示：`/opsx-apply` 开始实现
 
 ### Artifact Creation Guidelines
