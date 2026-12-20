@@ -10,6 +10,13 @@ Delta spec template for a change.
 - Requirement 句子 MUST 含 `SHALL` 或 `MUST`
 - 每个 Requirement MUST 至少有一个 `#### Scenario:`
 - Scenario MUST 用 level-4 (`####`)，level-3 或 bullet 会 silent fail
+
+Purpose 条件规则：
+- **main spec** 是 `openspec/specs/<capability>/spec.md`；**delta spec** 是 `openspec/changes/<change>/specs/<capability>/spec.md`。
+- 对照 proposal 的 `New Capabilities` 与 `Modified Capabilities`，并检查 main spec 是否存在，以判定 capability 是新建还是已有。
+- 新 capability 的 delta 应在 `## ADDED Requirements` 前包含具体的 `## Purpose`，说明 capability 提供什么及其用途。建议根据 proposal 和 requirements 写 1–2 句、约 50 字符或更多，作为完整性参考，不是工作流门槛；不要求计算非空白字符数。缺少可用的 Purpose 属于 warning，不会阻塞流程；原生 archive 可能因此写入 `TBD` 占位内容。Purpose 中应避免留下表示尚未完成的占位内容，例如单独用 `TBD` 或 `TODO` 代替说明。
+- 已有 capability 的 Purpose 由 main spec 负责。delta 应省略 `## Purpose`；delta 中的 Purpose 不会用于更新 main spec，但存在时只产生 warning，不会阻塞完成。
+- 结构和占位内容检查只能发现缺失或未完成的内容，不能证明 Purpose 在语义上正确；这些规则不验证语义正确性，仍需结合上下文 review。
 -->
 
 ## ADDED Requirements

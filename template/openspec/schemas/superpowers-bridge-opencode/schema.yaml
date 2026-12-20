@@ -106,6 +106,13 @@ artifacts:
       - New capabilities: use the exact kebab-case name from the proposal (specs/<capability>/spec.md).
       - Modified capabilities: use the existing spec folder name from openspec/specs/<capability>/ when creating the delta spec at specs/<capability>/spec.md.
 
+      **Purpose rules for capability specs:**
+      - The **main spec** is `openspec/specs/<capability>/spec.md`. The **delta spec** is `openspec/changes/<change>/specs/<capability>/spec.md`.
+      - Consider the union of `New Capabilities` and `Modified Capabilities` in proposal.md. For each capability, check whether the main spec exists; do not classify it from the proposal heading alone.
+      - When the main spec does not exist, the capability is new. Include a concrete `## Purpose` section before `## ADDED Requirements`, derived from the proposal and requirements, to explain what the capability enables and why it exists. As advisory completeness guidance, aim for 1–2 sentences and approximately 50 or more characters; this is not a workflow gate, and no non-whitespace character count is required. Missing or unfinished Purpose content is a warning, not a blocking failure. Without a usable Purpose, native archive may write a `TBD` placeholder.
+      - When the main spec exists, the capability is existing. Purpose is owned by the main spec, so omit `## Purpose` from the delta spec. A delta Purpose is ignored when updating the main spec; its presence is a warning, not a blocking failure.
+      - Structure and placeholder checks can identify missing or unfinished content, but cannot prove that a Purpose is semantically correct. These rules do not validate semantic correctness; contextual review is still required.
+
       Delta operations (use ## headers):
       - **ADDED Requirements**: New capabilities
       - **MODIFIED Requirements**: Changed behavior - MUST include full updated content
