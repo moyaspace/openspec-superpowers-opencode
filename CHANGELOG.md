@@ -3,9 +3,7 @@
 本文件记录 `@moyaspace/openspec-superpowers-opencode`（`oso`）的对外变更，自 1.1.2 起维护（此前版本无 CHANGELOG）。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-## [1.2.0] - 2026-12-15
-
-> 发布前草稿，尚未发布；日期在实际发布时确认。
+## [1.2.0] - 2026-12-20
 
 ### Added
 
@@ -13,6 +11,7 @@
 - `/opsx-finish` 的收尾菜单由 4 项扩展为 6 项，新增按任务定义或用户指定执行的自定义流程；提交、测试、回顾、归档、基础分支确认及适用的清理检查仍保留。
 - `oso init` 成功完成后，以及 CLI 顶层英文和中文帮助中，显示项目 GitHub Star 邀请。
 - CLI 顶层帮助与 `oso init` 成功指引列出从 `/opsx-propose` 开始的两种工作流，说明 `/opsx-ff` 和 `/opsx-new` 的用途，并展示可选的 `/opsx-verify` 步骤。
+- 新 capability 的 delta spec 增加 `## Purpose` 规则：`/opsx-propose` 和 `/opsx-ff` 在 specs 生成后检查 Purpose；可依据已有 proposal 和 requirements 补写时局部补写，依据不足或 delta 缺失时报告 `needs manual review`，不编造完整规格，也不阻止后续流程。
 
 ### Changed
 
