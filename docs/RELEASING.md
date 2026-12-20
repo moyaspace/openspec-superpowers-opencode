@@ -268,7 +268,15 @@ npm view @moyaspace/openspec-superpowers-opencode dist-tags
 
 - **dist-tag 名 MUST NOT 能被解析成 SemVer range**，否则 registry 直接拒绝。`v1`、`v1.x`、`v1.4`、`1`、`1.1` 都会被拒；应选择 `legacy`、`lts`、`stable`、`v1-lts`、`release-1` 等名称。
 - **`npm dist-tag` 与 `git tag` 是两回事**：Git tag 定位源码快照，npm dist-tag 决定 `npm i pkg@<tag>` 安装哪个版本；两者不能互相替代。
-- `latest` 随 `npm publish` 自动指向当前版本。是否为维护线另设长期 dist-tag 由发布者决定。
+- 未指定 `--tag` 时，`npm publish` 默认使用 npm 配置的 `tag`（通常为 `latest`）；成功发布后，registry 会把该 dist-tag 指向本次版本。因此普通稳定版发布通常不需要再手动执行 `npm dist-tag add`。若命令使用了 `--tag <tag>`，或 `npm config get tag` 显示的配置不是 `latest`，则发布不会按预期更新 `latest`；是否为维护线另设长期 dist-tag 由发布者决定。
+- **发布后确认 `latest` 确实指向本次版本**，不要仅凭 `npm publish` 成功推断：
+
+  ```bash
+  npm view @moyaspace/openspec-superpowers-opencode@<ver> version
+  npm view @moyaspace/openspec-superpowers-opencode dist-tags
+  ```
+
+  第一条应输出 `<ver>`，第二条中的 `latest` 也必须为 `<ver>`。若目标版本已发布但 `latest` 仍指向旧版，再执行 `npm dist-tag add @moyaspace/openspec-superpowers-opencode@<ver> latest`，随后重跑第二条确认；不要在核验前重复发布同一版本。
 - **删除 dist-tag 只能走 CLI**（`npm dist-tag rm <pkg> <tag>`）；不要用试错方式探测名称，成功添加会立即修改 registry。
 - **发布前最后一道自检**（版本号、分支、tag 三者一致）：
 
@@ -287,7 +295,7 @@ npm view @moyaspace/openspec-superpowers-opencode dist-tags
 - **全新环境**：干净目录 `npm i -g @moyaspace/openspec-superpowers-opencode@<ver>` → `oso --version` → `oso init` 端到端可用。
 - **棕地升级**：构造「已装上一个版本」的项目（旧命令文件 + `openspec/config.yaml` + `.opencode/install-manifest.json`），重跑 `oso init` → 变更的命令与模板逐字一致、部署后验证通过、exit 0。
 - **版本写入正确**：`oso init` 落盘的版本是 `<ver>`，模板中不含 `@latest` 之类浮动引用。
-- **dist-tag 正确**：`npm view ... dist-tags` 中 `latest` 指向 `<ver>`；若按 §8 另设了维护线 tag，该 tag 也指向预期版本。
+- **dist-tag 正确**：按 §8 对比已发布的 `<ver>` 与 `npm view ... dist-tags`；`latest` 必须指向 `<ver>`，若另设了维护线 tag，该 tag 也指向预期版本。不一致时只修正 dist-tag 并复核，不重复发布同一版本。
 - 发布后若发现缺陷：**不要试图用同一个版本号重发**（见附 A）。
 
 ---
