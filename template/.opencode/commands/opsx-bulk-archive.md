@@ -154,7 +154,7 @@ This skill allows you to batch-archive changes, handling spec conflicts intellig
    - add-verify-skill (user chose not to archive incomplete)
 
    Spec sync summary:
-   - 4 delta specs synced to main specs
+   - 4 delta specs synced to `openspec/specs/`
    - 1 conflict resolved (auth: applied both in chronological order)
    ```
 
@@ -207,7 +207,7 @@ Archived N changes:
 - <change-2> -> archive/YYYY-MM-DD-<change-2>/
 
 Spec sync summary:
-- N delta specs synced to main specs
+- N delta specs synced to `openspec/specs/`
 - No conflicts (or: M conflicts resolved)
 ```
 
