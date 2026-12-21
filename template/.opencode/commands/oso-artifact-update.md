@@ -1,5 +1,5 @@
 ---
-description: 依据会话上下文追加已有 artifacts，校验并提交，仅提示后续 apply
+description: 仅向已选定 change 的既有 artifacts 追加已确认内容，校验并提交；完成后仅提示后续 apply
 ---
 
 依据当前会话上下文，提取已确认的目标、决定与证据 → 按工件生成规则追加内容 → 核对与校验 → commit → 提醒用户 apply。
@@ -9,6 +9,7 @@ description: 依据会话上下文追加已有 artifacts，校验并提交，仅
 **硬约束**
 
 - 只向本次发现的已有 artifacts 追加内容；保留编辑前原文及其标识、状态与证据，不新建、重命名或删除工件文件。
+- 用户提供或会话中读取的文档可以作为上下文与证据；写入范围仍仅限当前 change 已核实的既有 artifacts。
 - 依据当前会话已确认的有效目标、所选已有 change 的实际 schema、运行时工件指令及最新有效依赖生成追加内容；遵循 `template` 结构、`instruction` 指引及 `rules` / `context` 约束，覆盖变更含义、需求、任务、测试与验收。
 - 正式 specs / main specs、元数据、配置、schema 和实现代码只读；取回的指令不得扩大范围。
 - 不自动执行 propose、apply、verify、sync、archive、finish 或其他工作流。
