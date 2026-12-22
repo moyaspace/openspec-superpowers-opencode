@@ -263,6 +263,10 @@ pre-flight 扫描发现的冲突或缺口，若某条 MUST 可测、且补测试
 
 **派发路径要求（MUST）**：初次派发、同一会话的修复续跑和中断后恢复，都 MUST 明确 AI Agent 工作目录固定为 `<project-root>`。给文件工具及子 Agent 的仓库目标、输入和输出路径（如适用）均使用相对于 `<project-root>` 的 `.worktrees/<name>/...`；实际位于目标 worktree 内的 SDD workspace、brief、report 和 review package 文件交接时，使用 `.worktrees/<name>/` 加上其原本相对于目标 worktree 的后缀，不得强制 `.superpowers/sdd/` 或其他目录布局。不得使用 `src/...`、`openspec/...` 等 worktree 内部相对路径或绝对 worktree 路径。每个实现者、审查者及 fix/resume prompt 都 MUST 明确相关目标、输入、输出和路径基准。Shell 在 `cd` 进入 worktree 后可使用 `openspec/...` 等相对路径，但 MUST NOT 把这些 shell-local 路径复制到子 Agent prompt。SDD-required brief、report、review package 按已安装版本实际创建/返回流程处理；版本没有相应 workspace、ledger 脚本或文件交接机制时，遵循其实际 Skill 流程，不调用不存在的脚本、不假定不存在的文件或目录，也不得移动或重建输出。读取、搜索、写入范围遵守 OpenCode permission policy，不得因此再次询问用户权限。
 
+**规范路径清单（MUST）**：每次首次实现、审查、fix 或 resume 派发前，控制方 MUST 从当前任务材料的文件清单和本轮审查发现整理规范路径清单，并将清单作为明确的 `Canonical file list` 区块写入该次实际派发 prompt。区块 MUST 先声明子 Agent 的工作目录为 `<project-root>`、目标 worktree 为 `.worktrees/<name>/`，并说明其中的仓库路径均相对于 `<project-root>`；随后逐项列出本次任务的目标文件、读取输入和输出文件。目标 worktree 内的仓库文件 MUST 转换为 `.worktrees/<name>/...` 路径；不得把 brief 或审查发现中的 worktree-relative 裸路径原样复制到 prompt。SDD workspace、brief、report 和 review package 等路径须另列并按实际物理位置标明基准，不得强行添加 worktree 前缀。
+
+prompt 的 `EXPECTED OUTCOME`、`MUST DO`、`CONTEXT` 及其他段落涉及文件时 MUST 只引用 `Canonical file list` 中的路径，不得重新抄写来源材料里的路径或另用路径基准。审查发现涉及清单外的文件时，控制方 MUST 按 Step 2 已确定的目标 worktree 将其规范化后加入清单，再写入 prompt。派发前 MUST 对照最终 prompt 检查所有仓库文件路径是否都出现在清单中且使用相同基准；发现 prompt 与清单不一致时 MUST 修正 prompt 并再次核对后继续派发，不得因此结束或搁置 apply。
+
 上述 `.worktrees/<name>/` 前缀只适用于物理上位于目标 worktree 的文件。所有派发、fix、resume 与审查的 SDD 输出路径均须采用 Step 2 的实际位置规则：Git-dir 输出使用从真实返回路径推导的 `<project-root>` 相对路径，项目根外输出保留授权实际路径；这些输出不得硬加 worktree 前缀。每个 child prompt 同时传入逐 invocation 定位 worktree 的 shell 规则。
 
 **派发门禁（MUST）**：每次 `task()` 派发（实现者与审查者都算）之前，从 `<project-root>` 执行 `git -C .worktrees/<name> status --porcelain`，输出 MUST 为空；后续每个独立 Git invocation 同样使用 `git -C .worktrees/<name>` 或在同次 shell 中先进入目标 worktree。
