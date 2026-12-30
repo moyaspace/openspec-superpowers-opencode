@@ -53,14 +53,6 @@
 | 架构决策    | `task(subagent_type="oracle", ...)`                                                                                                     |
 | Code review | `task(subagent_type="oracle", ...)`                                                                                                     |
 
-### OSO apply 子任务路径清单
-
-仅在用户主动发起 OSO `/opsx-apply <name>` 且该 apply 流程正在执行时适用。本规则约束该流程中的实现、审查、fix 和 resume 子任务，不约束独立的 `task()` 调用或其他工作流。
-
-每次派发实现、审查、fix 或 resume 子任务前，控制方 MUST 从当前任务材料的文件清单和本轮审查发现整理规范路径清单，并将清单作为明确的 `Canonical file list` 区块写入该次实际派发 prompt。区块 MUST 先声明子 Agent 的工作目录为 `<project-root>`、目标 worktree 为 `.worktrees/<name>/`，并说明其中的仓库路径均相对于 `<project-root>`；随后逐项列出本次任务的目标文件、读取输入和输出文件。目标 worktree 内的仓库文件 MUST 转换为 `.worktrees/<name>/...` 路径；不得把 brief 或审查发现中的 worktree-relative 裸路径原样复制到 prompt。SDD workspace、brief、report 和 review package 等路径须另列并按实际物理位置标明基准，不得强行添加 worktree 前缀。
-
-prompt 的 `EXPECTED OUTCOME`、`MUST DO`、`CONTEXT` 及其他段落涉及文件时 MUST 只引用 `Canonical file list` 中的路径，不得重新抄写来源材料里的路径或另用路径基准。审查发现提到清单外的文件时，控制方 MUST 使用本次 `/opsx-apply <name>` 已选定的目标 worktree，将仓库文件路径规范化为相对于 `<project-root>` 的 `.worktrees/<name>/...` 路径，再加入清单并写入 prompt。派发前 MUST 对照最终 prompt 检查所有仓库文件路径是否都出现在清单中且使用相同基准；发现 prompt 与清单不一致时 MUST 修正 prompt 并再次核对后继续派发，不得因此结束或搁置 apply。
-
 ### ⚠️ 关键限制：`load_skills` 不支持 Superpowers 技能
 
 `task()` 的 `load_skills` 参数**只接受已注册 skill ID**（`skill()` 工具可找到的技能）。

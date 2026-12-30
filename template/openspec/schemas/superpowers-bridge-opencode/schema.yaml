@@ -594,7 +594,7 @@ apply:
 
      **Worktree 路径通用规则（MUST，控制方、实现者、审查者及 v5 / v6+ 均适用）**：
 
-     - AI Agent 的工作目录固定为 `<project-root>`。给文件工具及子 Agent 的仓库文件路径——包括源码、测试、项目配置、change artifacts、brief、report、review package、`.gitignore` 与 Schema——MUST 相对于 `<project-root>` 并带 `.worktrees/<name>/`。plan 路径是 `.worktrees/<name>/openspec/changes/<name>/plan.md`；Schema 路径是 `.worktrees/<name>/openspec/schemas/superpowers-bridge-opencode/schema.yaml`；项目根 `.gitignore` 是 `.worktrees/<name>/.gitignore`，plan 提及的子目录 `.gitignore` 也必须在原 worktree 相对路径前加 `.worktrees/<name>/`。不得写成 `src/...` 或 `openspec/...` 等 worktree 内部相对路径，也不得使用绝对 worktree 路径。Superpowers 安装资源继续使用 `{{SUPERPOWERS_BASE_PATH}}...` 真实安装路径。
+     - AI Agent 的工作目录固定为 `<project-root>`。传给子 Agent 的仓库文件目标、输入和输出路径——包括源码、测试、项目配置、change artifacts、brief、report、review package、`.gitignore` 与 Schema——MUST 相对于 `<project-root>` 并带 `.worktrees/<name>/`。plan 路径是 `.worktrees/<name>/openspec/changes/<name>/plan.md`；Schema 路径是 `.worktrees/<name>/openspec/schemas/superpowers-bridge-opencode/schema.yaml`；项目根 `.gitignore` 是 `.worktrees/<name>/.gitignore`，plan 提及的子目录 `.gitignore` 也必须在原 worktree 相对路径前加 `.worktrees/<name>/`。实际写入调用按工具参数格式构造：`apply_patch` 的所有 Add File、Update File、Delete File 与 Move to 路径均使用 `.worktrees/<name>/...`；`edit` 和 `write` 的 `filePath` 均使用由已验证 worktree 根目录构造的绝对路径。不得把 prompt 中的相对路径原样复制给要求绝对路径的工具，也不得把 `cd` 后的 shell-local 路径当作文件工具路径。Superpowers 安装资源继续使用 `{{SUPERPOWERS_BASE_PATH}}...` 真实安装路径。
      - 所有创建、编辑、删除、移动都 MUST 遵守已授权范围；涉及多个文件时逐一核对目标路径，移动操作同时核对源路径与目标路径。
      - `cd .worktrees/<name>` 只改变执行它的 shell 的目录，不改变 AI Agent 的 `<project-root>` 工作目录，而且只对该次 shell invocation 有效。每个后续独立 shell invocation 若需要 worktree context，MUST 在同一次 invocation 中先执行 `cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }`，再运行命令；Git 调用也可从 `<project-root>` 使用 `git -C .worktrees/<name> ...`。此要求适用于 `openspec instructions apply`、`openspec status`、每一次 `git status` / `git diff` / `git add` / `git commit`、plan 中的测试命令、SDD 脚本以及所有 shell 读取仓库文件的命令。不得假设前次 shell 的 `cd` 会延续到下一次调用。进入 worktree 后 shell-local 路径可使用 `openspec/...`，但 MUST NOT 复制到子 Agent prompt。OpenCode permission policy 决定允许访问的路径；不得因此再次询问用户权限。
      - 外部 Superpowers skills 与 SDD scripts 位于项目根目录之外，保留 `{{SUPERPOWERS_BASE_PATH}}...` 等现有安装路径；调用脚本时按现有要求用双引号包住安装路径。它们不是仓库文件路径，不得改写为 `.worktrees/<name>/...`。
@@ -649,7 +649,7 @@ apply:
 
        检查 `.worktrees/<name>/` 目录是否存在。初始 `git worktree list` 与必要的 `openspec-superpowers-opencode ensure-worktree <name>` 均从 `<project-root>` 执行；保留以下 shell-local 验证：
 
-       - 存在 → 执行 `cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }`，以确认目标目录可进入；再确认该 worktree 属于当前项目且分支为 `feature/<name>`。此 shell 的工作目录变化不改变 AI Agent 的 `<project-root>`，也不会跨独立 shell invocation 保留。给文件工具或子 Agent 的仓库文件路径 MUST 相对于 `<project-root>` 并使用 `.worktrees/<name>/...`；该 shell 后续命令可使用 `openspec/...` 等 worktree-relative 路径，但 shell-local 路径 MUST NOT 复制到子 Agent prompt。每个后续 shell invocation 必须按通用规则自行进入目标 worktree；Git 命令也可显式使用 `git -C .worktrees/<name>`。
+       - 存在 → 执行 `cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }`，以确认目标目录可进入；再确认该 worktree 属于当前项目且分支为 `feature/<name>`。此 shell 的工作目录变化不改变 AI Agent 的 `<project-root>`。给子 Agent 的仓库文件路径 MUST 相对于 `<project-root>` 并使用 `.worktrees/<name>/...`；实际写入时，`apply_patch` header 使用该相对路径，`edit` / `write` 的 `filePath` 使用由已验证 worktree 根目录构造的绝对路径。后续独立 shell invocation 的 worktree 定位和 Git 调用遵守上方「Worktree 路径通用规则」。
        - 不存在 → 从 `<project-root>` 运行 `openspec-superpowers-opencode ensure-worktree <name>`；
          创建后按「存在」分支进入并验证。目标已列出时 MUST NOT 再调用 `ensure-worktree`。
 
@@ -801,7 +801,7 @@ apply:
 
     3. **Executor — 实现与审查**：
 
-       **派发路径要求（MUST）**：初次派发、同一会话的修复续跑和中断后恢复，都 MUST 明确 AI Agent 工作目录固定为 `<project-root>`。给文件工具及子 Agent 的仓库目标、输入和输出路径（如适用）均使用相对于 `<project-root>` 的 `.worktrees/<name>/...`；实际位于目标 worktree 内的 SDD workspace、brief、report 和 review package 文件交接时，使用 `.worktrees/<name>/` 加上其原本相对于目标 worktree 的后缀，不得强制 `.superpowers/sdd/` 或其他目录布局。不得使用 `src/...`、`openspec/...` 等 worktree 内部相对路径或绝对 worktree 路径。每个实现者、审查者及 fix/resume prompt 都 MUST 明确相关目标、输入、输出和路径基准。Shell 在 `cd` 进入 worktree 后可使用 `openspec/...` 等相对路径，但 MUST NOT 把这些 shell-local 路径复制到子 Agent prompt。SDD-required brief、report、review package 按已安装版本实际创建/返回流程处理；版本没有相应 workspace、ledger 脚本或文件交接机制时，遵循其实际 Skill 流程，不调用不存在的脚本、不假定不存在的文件或目录，也不得移动或重建输出。读取、搜索、写入范围遵守 OpenCode permission policy，不得再次询问用户权限。
+       **派发路径要求（MUST）**：初次派发、同一会话的修复续跑和中断后恢复，都 MUST 明确 AI Agent 工作目录固定为 `<project-root>`。给子 Agent 的仓库目标、输入和输出路径（如适用）均使用相对于 `<project-root>` 的 `.worktrees/<name>/...`；实际位于目标 worktree 内的 SDD workspace、brief、report 和 review package 文件交接时，使用 `.worktrees/<name>/` 加上其原本相对于目标 worktree 的后缀，不得强制 `.superpowers/sdd/` 或其他目录布局。子 prompt 不得使用 `src/...`、`openspec/...` 等 worktree 内部相对路径；文件工具参数不沿用 prompt 路径格式，按上方「Worktree 路径通用规则」构造（`apply_patch` header 用 `.worktrees/<name>/...`，`edit` / `write` 用由已验证 worktree 根目录构造的绝对路径）。每个实现者、审查者及 fix/resume prompt 都 MUST 明确相关目标、输入、输出和路径基准。Shell 在 `cd` 进入 worktree 后可使用 `openspec/...` 等相对路径，但 MUST NOT 把这些 shell-local 路径复制到子 Agent prompt。SDD-required brief、report、review package 按已安装版本实际创建/返回流程处理；版本没有相应 workspace、ledger 脚本或文件交接机制时，遵循其实际 Skill 流程，不调用不存在的脚本、不假定不存在的文件或目录，也不得移动或重建输出。读取、搜索、写入范围遵守 OpenCode permission policy，不得因此再次询问用户权限。
 
        上述 `.worktrees/<name>/` 前缀只适用于物理上位于目标 worktree 的文件。所有派发、fix、resume 与审查的 SDD 输出路径均按实际位置交接：Git-dir 输出使用从真实返回路径推导的 `<project-root>` 相对路径，项目根外输出保留授权实际路径；不得硬加 worktree 前缀。每个 child prompt 同时传入逐 invocation 定位 worktree 的 shell 规则。
 
@@ -959,7 +959,7 @@ apply:
        除 SDD 流程之外，OSO 只追加四条额外约束（MUST）：
 
        1. 实现者 report 中 `status = DONE` 的任务，控制方 MUST 在
-          `openspec/changes/<name>/tasks.md` 勾选对应 checkbox（见 2.③）；这是 shell cwd 位于 worktree 时的 shell-local 路径。若将该文件路径提供给文件工具或子 Agent，MUST 写作 `.worktrees/<name>/openspec/changes/<name>/tasks.md`；其它状态不勾。
+          `openspec/changes/<name>/tasks.md` 勾选对应 checkbox（见 2.③）；这是 shell cwd 位于 worktree 时的 shell-local 路径。该文件路径写入子 Agent prompt 或 `apply_patch` header 时 MUST 写作 `.worktrees/<name>/openspec/changes/<name>/tasks.md`；`edit` / `write` 等要求绝对路径的文件工具按上方「Worktree 路径通用规则」由已验证 worktree 根目录构造 `filePath`。其它状态不勾。
        2. MUST NOT 修改 `openspec/schemas/` 下任何文件与 `openspec/config.yaml`。
           发现确需修改时，STOP 并向 OSO 维护者（oso 仓库 / npm 包作者）报告：
           说明哪个文件、哪一段、为什么模板本身需要改。执行阶段不得改动这些文件。

@@ -3,11 +3,11 @@
 本文件记录 `@moyaspace/openspec-superpowers-opencode`（`oso`）的对外变更，自 1.1.2 起维护（此前版本无 CHANGELOG）。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-## [1.2.1] - 2026-12-22
+## [1.2.1] - Unreleased
 
 ### Changed
 
-- `/opsx-apply` 要求每次实现、审查、fix 和 resume 派发都在 prompt 中携带统一的规范路径清单，并在派发前核对 prompt 路径与清单一致。
+- `/opsx-apply` 移除试用版新增的 `Canonical file list` 要求，修正 1.2.0 将文件工具路径一律规定为相对路径的冲突：`apply_patch` header 使用目标 worktree 的项目根相对路径，`edit` / `write` 使用由已验证 worktree 根目录构造的绝对路径；命令和 Schema 同步区分 prompt 路径与实际工具参数，并保留 SDD 输出的实际位置。
 
 ## [1.2.0] - 2026-12-20
 

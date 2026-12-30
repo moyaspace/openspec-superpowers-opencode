@@ -78,11 +78,11 @@ git rev-parse --show-toplevel
 git branch --show-current
 ```
 
-该 `cd` 只改变执行它的 shell 的工作目录；AI Agent 的工作目录仍固定为 `<project-root>`，且该 `cd` 不会跨独立 shell 调用保留。给文件工具及子 Agent 的仓库文件路径 MUST 相对于 `<project-root>`，并带 `.worktrees/<name>/`，例如 `.worktrees/<name>/src/...`；不得写成 `src/...`。当前这个 shell 中的后续命令可以使用 worktree 相对路径，例如 `openspec/changes/<name>/tasks.md`；这些 shell-local 路径 MUST NOT 复制到子 Agent prompt。不得要求或传递绝对 worktree 路径。
+该 `cd` 只改变执行它的 shell 的工作目录；AI Agent 的工作目录仍固定为 `<project-root>`。传给子 Agent 的仓库文件路径 MUST 相对于 `<project-root>`，并带 `.worktrees/<name>/`，例如 `.worktrees/<name>/src/...`；不得写成 `src/...`。实际调用写入工具时按工具参数格式传路径：`apply_patch` 的每个 patch header 使用 `.worktrees/<name>/...`；`edit` 和 `write` 的 `filePath` 使用目标 worktree 内的绝对路径，该路径必须由已验证的 worktree 根目录与 worktree 内相对路径组成。不得用项目根目录、进程 cwd 或未验证的路径构造写入目标。后续独立 shell invocation 的 worktree 定位和 Git 调用遵守下方「Worktree 路径通用规则」。
 
 ### Worktree 路径通用规则（MUST，控制方、实现者、审查者及 v5 / v6+ 均适用）
 
-- AI Agent 的工作目录固定为 `<project-root>`。给文件工具及子 Agent 的仓库文件路径——包括源码、测试、项目配置、change artifacts、brief、report、review package、`.gitignore` 与 Schema——MUST 相对于 `<project-root>` 并带 `.worktrees/<name>/`。plan 明确为 `.worktrees/<name>/openspec/changes/<name>/plan.md`，Schema 明确为 `.worktrees/<name>/openspec/schemas/superpowers-bridge-opencode/schema.yaml`；项目根 `.gitignore` 为 `.worktrees/<name>/.gitignore`，plan 若指向子目录 `.gitignore`，也必须在原 worktree 相对路径前加 `.worktrees/<name>/`。不得写成 `src/...` 或 `openspec/...` 等 worktree 内部相对路径，也不得使用绝对 worktree 路径。Superpowers 安装资源仍使用 `{{SUPERPOWERS_BASE_PATH}}...` 的真实安装路径。
+- AI Agent 的工作目录固定为 `<project-root>`。传给子 Agent 的仓库文件目标、输入和输出路径（包括源码、测试、项目配置、change artifacts、brief、report、review package、`.gitignore` 与 Schema）MUST 相对于 `<project-root>` 并带 `.worktrees/<name>/`。plan 明确为 `.worktrees/<name>/openspec/changes/<name>/plan.md`，Schema 明确为 `.worktrees/<name>/openspec/schemas/superpowers-bridge-opencode/schema.yaml`；项目根 `.gitignore` 为 `.worktrees/<name>/.gitignore`，plan 若指向子目录 `.gitignore`，也必须在原 worktree 相对路径前加 `.worktrees/<name>/`。实际写入调用按工具参数格式构造：`apply_patch` 的所有 Add File、Update File、Delete File 与 Move to 路径均使用 `.worktrees/<name>/...`；`edit` 和 `write` 的 `filePath` 均使用由已验证 worktree 根目录构造的绝对路径。不得把 prompt 中的相对路径原样复制给要求绝对路径的工具，也不得把 `cd` 后的 shell-local 路径当作文件工具路径。Superpowers 安装资源仍使用 `{{SUPERPOWERS_BASE_PATH}}...` 的真实安装路径。
 - 所有创建、编辑、删除、移动都 MUST 遵守已授权范围；涉及多个文件时逐一核对目标路径，移动操作同时核对源路径与目标路径。
 - `cd .worktrees/<name>` 只改变执行它的 shell 的目录，不改变 AI Agent 的 `<project-root>` 工作目录，而且只在该次 shell invocation 内有效。每个后续独立 shell invocation 如需 worktree context，MUST 在同一次 invocation 中先执行 `cd .worktrees/<name> || { echo "STOP: cd 失败"; exit 1; }` 再执行命令；Git 调用也可从 `<project-root>` 使用 `git -C .worktrees/<name> ...`。此要求适用于 `openspec instructions apply`、`openspec status`、每一次 `git status` / `git diff` / `git add` / `git commit`、plan 中的测试命令、SDD 脚本，以及任何 shell 读取仓库文件的命令。不得假设前一次 shell 的 `cd` 会延续到下一次调用。shell-local 路径可写 `openspec/...`，但 MUST NOT 复制到子 Agent prompt。OpenCode permission policy 决定允许访问的路径；不得因此再次询问用户权限。
 - 外部 Superpowers skills 与 SDD scripts 位于项目根目录之外，保留 `{{SUPERPOWERS_BASE_PATH}}...` 等现有安装路径；调用脚本时按现有要求用双引号包住安装路径。它们不是仓库文件路径，不得改写为 `.worktrees/<name>/...`。
@@ -193,7 +193,7 @@ SKILL.md 用 **Claude Code（CC）** 的 Subagent 语义描述派发。在 **oh-
 | plan 的形态 | category |
 |---|---|
 | 计划里已含完整代码，实现等于照着抄 + 跑测试；或只碰 1–2 个文件且规格完整 | `quick` |
-| 要改多个文件，且它们彼此牵连（改签名、加字段、接新模块），但做法计划里已写明 | `deep` |
+| 要改多个文件，且它们彼此牵连（改签名、加字段、接新模块），但做法计划里已写明 | `deep-low` |
 | 计划没定方案，实现者必须自行决定方案、模块边界或数据结构；或实现者必须先理解大片代码库才能动手 | `ultrabrain` |
 
 > 判据出自 Superpowers `subagent-driven-development/SKILL.md` 的 Model Selection：
@@ -261,13 +261,9 @@ pre-flight 扫描发现的冲突或缺口，若某条 MUST 可测、且补测试
 
 先检测 Superpowers 版本，然后按对应版本流程执行。
 
-**派发路径要求（MUST）**：初次派发、同一会话的修复续跑和中断后恢复，都 MUST 明确 AI Agent 工作目录固定为 `<project-root>`。给文件工具及子 Agent 的仓库目标、输入和输出路径（如适用）均使用相对于 `<project-root>` 的 `.worktrees/<name>/...`；实际位于目标 worktree 内的 SDD workspace、brief、report 和 review package 文件交接时，使用 `.worktrees/<name>/` 加上其原本相对于目标 worktree 的后缀，不得强制 `.superpowers/sdd/` 或其他目录布局。不得使用 `src/...`、`openspec/...` 等 worktree 内部相对路径或绝对 worktree 路径。每个实现者、审查者及 fix/resume prompt 都 MUST 明确相关目标、输入、输出和路径基准。Shell 在 `cd` 进入 worktree 后可使用 `openspec/...` 等相对路径，但 MUST NOT 把这些 shell-local 路径复制到子 Agent prompt。SDD-required brief、report、review package 按已安装版本实际创建/返回流程处理；版本没有相应 workspace、ledger 脚本或文件交接机制时，遵循其实际 Skill 流程，不调用不存在的脚本、不假定不存在的文件或目录，也不得移动或重建输出。读取、搜索、写入范围遵守 OpenCode permission policy，不得因此再次询问用户权限。
+**派发路径要求（MUST）**：初次派发、同一会话的修复续跑和中断后恢复，都 MUST 明确 AI Agent 工作目录固定为 `<project-root>`。给子 Agent 的仓库目标、输入和输出路径（如适用）均使用相对于 `<project-root>` 的 `.worktrees/<name>/...`；实际位于目标 worktree 内的 SDD workspace、brief、report 和 review package 文件交接时，使用 `.worktrees/<name>/` 加上其原本相对于目标 worktree 的后缀，不得强制 `.superpowers/sdd/` 或其他目录布局。子 prompt 不得使用 `src/...`、`openspec/...` 等 worktree 内部相对路径；文件工具参数不沿用 prompt 路径格式，按 Step 2「Worktree 路径通用规则」构造（`apply_patch` header 用 `.worktrees/<name>/...`，`edit` / `write` 用由已验证 worktree 根目录构造的绝对路径）。每个实现者、审查者及 fix/resume prompt 都 MUST 明确相关目标、输入、输出和路径基准。Shell 在 `cd` 进入 worktree 后可使用 `openspec/...` 等相对路径，但 MUST NOT 把这些 shell-local 路径复制到子 Agent prompt。SDD-required brief、report、review package 按已安装版本实际创建/返回流程处理；版本没有相应 workspace、ledger 脚本或文件交接机制时，遵循其实际 Skill 流程，不调用不存在的脚本、不假定不存在的文件或目录，也不得移动或重建输出。读取、搜索、写入范围遵守 OpenCode permission policy，不得因此再次询问用户权限。
 
-**规范路径清单（MUST）**：每次首次实现、审查、fix 或 resume 派发前，控制方 MUST 从当前任务材料的文件清单和本轮审查发现整理规范路径清单，并将清单作为明确的 `Canonical file list` 区块写入该次实际派发 prompt。区块 MUST 先声明子 Agent 的工作目录为 `<project-root>`、目标 worktree 为 `.worktrees/<name>/`，并说明其中的仓库路径均相对于 `<project-root>`；随后逐项列出本次任务的目标文件、读取输入和输出文件。目标 worktree 内的仓库文件 MUST 转换为 `.worktrees/<name>/...` 路径；不得把 brief 或审查发现中的 worktree-relative 裸路径原样复制到 prompt。SDD workspace、brief、report 和 review package 等路径须另列并按实际物理位置标明基准，不得强行添加 worktree 前缀。
-
-prompt 的 `EXPECTED OUTCOME`、`MUST DO`、`CONTEXT` 及其他段落涉及文件时 MUST 只引用 `Canonical file list` 中的路径，不得重新抄写来源材料里的路径或另用路径基准。审查发现涉及清单外的文件时，控制方 MUST 按 Step 2 已确定的目标 worktree 将其规范化后加入清单，再写入 prompt。派发前 MUST 对照最终 prompt 检查所有仓库文件路径是否都出现在清单中且使用相同基准；发现 prompt 与清单不一致时 MUST 修正 prompt 并再次核对后继续派发，不得因此结束或搁置 apply。
-
-上述 `.worktrees/<name>/` 前缀只适用于物理上位于目标 worktree 的文件。所有派发、fix、resume 与审查的 SDD 输出路径均须采用 Step 2 的实际位置规则：Git-dir 输出使用从真实返回路径推导的 `<project-root>` 相对路径，项目根外输出保留授权实际路径；这些输出不得硬加 worktree 前缀。每个 child prompt 同时传入逐 invocation 定位 worktree 的 shell 规则。
+每次首次实现、审查、fix 或 resume 派发前，控制方 MUST 在 prompt 中明确 `<project-root>`、目标 worktree、任务文件范围以及 SDD 输出的实际位置。prompt 中的仓库文件路径使用 `.worktrees/<name>/...`；SDD 输出按 Step 2 的实际位置交接：worktree 内输出使用 `.worktrees/<name>/` 加其 worktree 内相对路径，Git-dir 输出使用从真实返回路径推导的 `<project-root>` 相对路径，项目根外输出保留授权的实际路径。实际文件工具调用再按工具参数格式构造目标，MUST NOT 将 prompt 路径直接复制到参数格式不同的写入工具。每个 child prompt 同时传入逐 invocation 定位 worktree 的 shell 规则。
 
 **派发门禁（MUST）**：每次 `task()` 派发（实现者与审查者都算）之前，从 `<project-root>` 执行 `git -C .worktrees/<name> status --porcelain`，输出 MUST 为空；后续每个独立 Git invocation 同样使用 `git -C .worktrees/<name>` 或在同次 shell 中先进入目标 worktree。
 
@@ -382,7 +378,7 @@ Read：
 
 除 SDD 流程之外，OSO 只追加四条额外约束（MUST）：
 
-1. 实现者 report 中 `status = DONE` 的任务，控制方 MUST 在 worktree 中的 `openspec/changes/<name>/tasks.md` 勾选对应 checkbox（见 Step 4.5 ③）；这是 shell cwd 位于 worktree 时的 shell-local 路径。若将该文件路径提供给文件工具或子 Agent，MUST 写作 `.worktrees/<name>/openspec/changes/<name>/tasks.md`；其它状态不勾。
+1. 实现者 report 中 `status = DONE` 的任务，控制方 MUST 在 worktree 中的 `openspec/changes/<name>/tasks.md` 勾选对应 checkbox（见 Step 4.5 ③）；这是 shell cwd 位于 worktree 时的 shell-local 路径。该文件路径写入子 Agent prompt 或 `apply_patch` header 时 MUST 写作 `.worktrees/<name>/openspec/changes/<name>/tasks.md`；`edit` / `write` 等要求绝对路径的文件工具按 Step 2 规则由已验证 worktree 根目录构造 `filePath`。其它状态不勾。
 2. MUST NOT 修改 `openspec/schemas/` 下任何文件与 `openspec/config.yaml`。发现确需修改时，STOP 并向 OSO 维护者（oso 仓库 / npm 包作者）报告：说明哪个文件、哪一段、为什么模板本身需要改。执行阶段不得改动这些文件。
 3. 审查者报告只采信结构化区块（Spec Compliance / Issues / Assessment 等）；正文前的过程叙述一律忽略，不据此下结论。缺必需 section 时才用同一 `task_id` 要求重发；仅有过程叙述不触发重发。
 4. **审查者 prompt MUST 带范围声明（MUST）**：每次派审查者，prompt 里 MUST 含一句等价声明 ——「本 task 的 review 范围是 `TASK_BASE_COMMIT..HEAD` 的代码改动；`.worktrees/<name>/openspec/changes/<name>/tasks.md` 等 change artifact 由控制方在 Commit 阶段填写，**不属于本 task 的交付物**。若你发现 artifact 状态与 brief 不一致，请报为 ⚠️ 交控制方裁决，**不要判为 task 缺陷**」。MUST NOT 写成「不要检查这一项」—— 那是预先压制发现；要给的是归属与处置路径（上游的 `⚠️ Cannot verify from diff` 通道正好可承接）。
@@ -425,7 +421,7 @@ MUST NOT 因为 `isComplete: false` 就在本阶段补写这两个 artifact，�
 
 ### Step 8: 落盘裁决并提交
 
-提交前 MUST 把 `.worktrees/<name>/openspec/changes/<name>/tasks.md` 末尾四节补齐（`## Decisions` / `## Deferred` / `## Unverified` / `## Verification`），一节一条、写明理由；无内容时留 `—`。这是相对于 `<project-root>` 的文件工具路径。使用 shell 读取该文件时须在同次调用内先进入 worktree，才可使用 `openspec/changes/<name>/tasks.md`。这些内容随 change 归档，SDD workspace 删除后仍可追溯。
+提交前 MUST 把 `.worktrees/<name>/openspec/changes/<name>/tasks.md` 末尾四节补齐（`## Decisions` / `## Deferred` / `## Unverified` / `## Verification`），一节一条、写明理由；无内容时留 `—`。该路径写入子 Agent prompt 或 `apply_patch` header 时使用 `.worktrees/<name>/...` 形式；`edit` / `write` 等要求绝对路径的文件工具按 Step 2 规则由已验证 worktree 根目录构造 `filePath`。使用 shell 读取该文件时须在同次调用内先进入 worktree，才可使用 `openspec/changes/<name>/tasks.md`。这些内容随 change 归档，SDD workspace 删除后仍可追溯。
 
 四节分工（MUST，不得混装）：
 

@@ -286,7 +286,7 @@ describe('opsx-apply.md delegates the v6+ branch to upstream SDD', () => {
             !content.includes('category="deep"'),
             'opsx-apply.md: category must come from the tier table, not be hardcoded',
         );
-        for (const tier of ['`quick`', '`deep`', '`ultrabrain`', '实现者档位']) {
+        for (const tier of ['`quick`', '`deep-low`', '`ultrabrain`', '实现者档位']) {
             assert.ok(content.includes(tier), `opsx-apply.md: tier table must mention ${tier}`);
         }
     });
